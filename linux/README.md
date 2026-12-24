@@ -26,6 +26,24 @@ build/tailremote up --direct --no-serve --web-dir web
 
 Limits: the root window must be 24-bit, the Hub panel still needs Wayland, and sound has not been tested on X11.
 
+## Showing the access code (added in this fork)
+
+The Hub panel, which shows the access code, needs Wayland. On X11 or over SSH, use the small `tailremote-code` command. Install it once, from this repository, as the user that runs TailRemote:
+
+```bash
+install -Dm700 linux/packaging/tailremote-code ~/.local/bin/tailremote-code
+```
+
+Then log in to the computer, in its own terminal or over SSH, and type:
+
+```bash
+tailremote-code
+```
+
+It prints only the code. If the command is not found, log out and in again: some systems add `~/.local/bin` only when that folder exists at login. In one line from another computer, give the full path: `ssh user@computer .local/bin/tailremote-code`.
+
+A browser asks for the code once and then stays signed in for a year. Anyone with the code can control the computer, so do not post it anywhere.
+
 ## Mouse settings (added in this fork)
 
 On computers, the **Mouse** menu in the viewer toolbar has two settings, both off by default. Touch screens get their own, described below.

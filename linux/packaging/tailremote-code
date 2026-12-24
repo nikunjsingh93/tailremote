@@ -1,0 +1,5 @@
+#!/bin/sh
+# Prints this computer's TailRemote access code.
+exec python3 -c 'import json,os
+p = os.path.expanduser("~/.config/tailremote/settings.json")
+print(json.load(open(p))["directNetwork"]["token"])'
