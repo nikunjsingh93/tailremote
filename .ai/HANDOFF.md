@@ -14,6 +14,8 @@
 
 ## Recently completed
 
+- Start page (`startpage/`): lists all devices and opens them. Runs as a container on the owner's server
+- `tailremote-code`: prints the access code in a terminal, for hosts without the Hub panel
 - Android host app, and the finger mode and Back/Home/Recents buttons in the viewer
 - Sharing that survives a lock and comes back by itself after an update, with the `PROJECT_MEDIA` app-op
 - Several named touch layouts, on-screen gamepad, controllers through uinput
@@ -21,6 +23,7 @@
 
 ## Files changed most recently
 
+- `startpage/`: all new. `linux/packaging/tailremote-code` and its part in `linux/README.md`
 - `android/`: all new
 - `web/phone-host.js` (new), `web/input-touch.js` (finger mode), `web/mobile-ui.js` (movable buttons are now
   reusable), `web/app.js`, `web/input.js`, `web/style.css`, `web/i18n*`
@@ -46,6 +49,9 @@ Done on 2026-12-24:
 - On the Android 17 phone: tap, hold, swipe, two-finger scroll, pinch, rotation, typing, H.264 and HEVC, waking by
   tap, uploading a file and a folder, sharing through a lock, coming back after an update while locked. A touch
   showed in the browser after 77 ms (median of 20, Wi-Fi).
+
+- Start page: `python3 test_server.py` 8 of 8, found three Linux hosts by itself, list kept over a restart. Not yet
+  tried with an Android host.
 
 Not tested: Android 8 to 16, the 32-bit build on a device, starting after a real reboot, clipboard on Android, and
 the "Share the screen again?" notification.

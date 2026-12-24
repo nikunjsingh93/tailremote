@@ -35,6 +35,7 @@ browser's `localStorage`, per host and display.
 - `android/app/src/main/java/.../`: `HostService` (lifetime, sharing), `ControlService` + `Touch` + `Keys`
   (accessibility), `Received` (files to Downloads), `MainActivity`.
 - `android/app/src/debug/`: `TouchTestActivity`, only in test builds. Shows and logs the touches it gets.
+- `startpage/`: a separate small server and page that lists all devices, run with Docker. Python standard library only.
 - `tests/*.test.mjs`: web tests. `linux/tests/`: C tests.
 
 ## Architecture
@@ -72,6 +73,10 @@ build/tailremote up --direct --no-serve --web-dir web
 # Android, from android/ (JDK 17+, Gradle 8.14, SDK 36, NDK 28.2.13676358, CMake 3.31.6). No Gradle wrapper yet
 gradle :app:assembleDebug -Pandroid.injected.build.abi=arm64-v8a   # quick, one processor type
 gradle :app:assembleRelease                                        # both, app/build/outputs/apk/release/
+
+# Start page, on Linux, from startpage/
+python3 test_server.py
+docker compose up -d --build
 ```
 
 ## Important decisions
@@ -89,6 +94,10 @@ gradle :app:assembleRelease                                        # both, app/b
   host is Android and the viewer is a touch device. Computers keep the trackpad style.
 - **Received files go through a private folder first,** then to MediaStore Downloads, as the shared C code cannot
   write there. `Received.kt` skips names starting with a dot: those are unfinished uploads.
+
+- **The start page only links to devices.** It does not proxy, embed or log in: TailRemote forbids embedding, and
+  holding access codes would let anyone on the network control everything. It uses `.local` links only when it was
+  itself opened by a `.local` name, as Android browsers often cannot open those.
 
 ## Known issues and pitfalls
 

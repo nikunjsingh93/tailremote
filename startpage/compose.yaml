@@ -1,0 +1,21 @@
+name: tailremote-start
+services:
+  startpage:
+    build: .
+    image: tailremote-start
+    container_name: tailremote-start
+    restart: unless-stopped
+    init: true
+    # Devices announce themselves by multicast, which does not reach Docker's own networks.
+    network_mode: host
+    environment:
+      PORT: "7440"
+    volumes:
+      - ./data:/data
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 128m
+    pids_limit: 64
+    logging:
+      options: { max-size: 1m, max-file: "2" }

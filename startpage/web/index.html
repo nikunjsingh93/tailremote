@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark light" />
+    <title>My devices</title>
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="apple-touch-icon" href="/icon-180.png" />
+    <link rel="manifest" href="/app.webmanifest" />
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>My devices</h1>
+        <button id="edit" type="button" aria-pressed="false">Edit</button>
+      </header>
+      <p id="message" role="status" hidden></p>
+      <ul id="devices"></ul>
+      <form id="add" hidden>
+        <h2>Add a device by hand</h2>
+        <p>Only needed for one that does not show up by itself, such as over a VPN.</p>
+        <div class="fields">
+          <input id="address" aria-label="Address" placeholder="192.168.1.20 or my-pc.local" autocapitalize="off" autocomplete="off" spellcheck="false" required />
+          <input id="name" aria-label="Name" placeholder="Name (optional)" maxlength="60" autocomplete="off" />
+          <button type="submit">Add</button>
+        </div>
+      </form>
+      <footer>A device asks for its access code the first time you open it in a browser.</footer>
+    </main>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>
