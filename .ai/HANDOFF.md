@@ -1,0 +1,65 @@
+# Development Handoff
+
+## Last updated
+
+- Date: 2026-12-24
+- Agent: Claude Code
+- Branch: `x11-host` (the fork's default branch)
+
+## Current state
+
+- The X11 and KDE Wayland hosts work and are in daily use.
+- The first Android version works on a Samsung phone with Android 17: picture, touch, typing, files, locking.
+- Release `android-v2.4.0-1` has the APK.
+
+## Recently completed
+
+- Android host app, and the finger mode and Back/Home/Recents buttons in the viewer
+- Sharing that survives a lock and comes back by itself after an update, with the `PROJECT_MEDIA` app-op
+- Several named touch layouts, on-screen gamepad, controllers through uinput
+- Monitor resolution switching, Game mouse, Reverse scrolling, the KDE scrolling fix
+
+## Files changed most recently
+
+- `android/`: all new
+- `web/phone-host.js` (new), `web/input-touch.js` (finger mode), `web/mobile-ui.js` (movable buttons are now
+  reusable), `web/app.js`, `web/input.js`, `web/style.css`, `web/i18n*`
+- `linux/src/host/tr_host.c`, `tr_host_status.c`: small Android differences only
+
+## Work in progress
+
+None. Everything is committed.
+
+## Known issues
+
+- Android has no sound: `tr_audio_*` in `tr_android_stubs.c` does nothing.
+- The other hosts do not serve the newest `web/` files yet. Nothing there needs them, as the changes are for
+  phones.
+
+## Verification
+
+Done on 2026-12-24:
+
+- `node --test tests/*.test.mjs`: 58 passed, 0 failed
+- `gradle :app:assembleRelease`: built, for arm64-v8a and armeabi-v7a
+- Linux build and `ctest`, with the X11 backend and for KDE Wayland: 17 of 17 passed in both
+- On the Android 17 phone: tap, hold, swipe, two-finger scroll, pinch, rotation, typing, H.264 and HEVC, waking by
+  tap, uploading a file and a folder, sharing through a lock, coming back after an update while locked. A touch
+  showed in the browser after 77 ms (median of 20, Wi-Fi).
+
+Not tested: Android 8 to 16, the 32-bit build on a device, starting after a real reboot, clipboard on Android, and
+the "Share the screen again?" notification.
+
+## Next steps
+
+1. Try the app on older phones: Android 9, 10 and 13. Look first at the encoder settings
+   (`make_format` in `tr_android_encoder.c` has fallbacks) and at the 32-bit build.
+2. Test starting after a reboot, the clipboard, and the notification after unlocking.
+3. Sound on Android 10 and newer, with `AudioPlaybackCapture`. It needs the microphone permission. Encode with the
+   in-tree `shared/TailOpus.c`.
+4. A proper release signing key, and a Gradle wrapper. Do the key early: changing it means reinstalling the app.
+
+## Additional context
+
+- The owner tests on their own phones and computers. Permission questions on a phone are for the owner to answer.
+- The hosts' addresses and how they are deployed are deliberately not in this public repository. Ask the owner.
