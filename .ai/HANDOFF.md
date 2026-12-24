@@ -14,6 +14,8 @@
 
 ## Recently completed
 
+- Android app 2.4.0-2: one finger swipes on laptops with a touch screen. Built and unit tested, not yet tried on a
+  real touch screen
 - Start page (`startpage/`): lists all devices and opens them. Runs as a container on the owner's server
 - `tailremote-code`: prints the access code in a terminal, for hosts without the Hub panel
 - Android host app, and the finger mode and Back/Home/Recents buttons in the viewer
@@ -43,7 +45,7 @@ None. Everything is committed.
 
 Done on 2026-12-24:
 
-- `node --test tests/*.test.mjs`: 58 passed, 0 failed
+- `node --test tests/*.test.mjs`: 63 passed, 0 failed
 - `gradle :app:assembleRelease`: built, for arm64-v8a and armeabi-v7a
 - Linux build and `ctest`, with the X11 backend and for KDE Wayland: 17 of 17 passed in both
 - On the Android 17 phone: tap, hold, swipe, two-finger scroll, pinch, rotation, typing, H.264 and HEVC, waking by

@@ -127,6 +127,9 @@ Linux:
 
 Testing in a browser:
 
+- A laptop with a trackpad and a touch screen reports a fine pointer, so `touchViewer` is false and the page is in
+  mouse mode. Browsers turn a tap into mouse events there, but not a swipe. For an Android host the finger is
+  passed on anyway (`web/input-touch.js`, `tests/input-touch.test.mjs`). For other hosts swipes still do nothing.
 - A page in a hidden or background tab is slowed to a few frames a second. The picture can go black and gestures
   look broken. Bring it to the front before trusting what you see or measure.
 - The viewer needs real `TouchEvent`s for touch and real `MouseEvent`s for dragging. Synthetic pointer events are

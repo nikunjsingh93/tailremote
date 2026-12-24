@@ -490,7 +490,8 @@ export function installTouchInput({
   stage.addEventListener(
     'touchstart',
     (event) => {
-      if (!touchViewer || !zoom.frame) return;
+      // A laptop with a touch screen counts as a computer, but its screen can still be a phone's screen.
+      if ((!touchViewer && !touchHost()) || !zoom.frame) return;
       if (hardwarePointer) {
         hardwarePointer = false;
         renderCursor();
@@ -504,11 +505,16 @@ export function installTouchInput({
       const count = touches.length;
       if (!count) return;
       const p = center(touches);
-      if (touchHost() && mode() === 'direct' && count <= 2) {
+      if (touchHost() && (!touchViewer || mode() === 'direct') && count <= 2) {
         clearPendingTap();
+        if (!touchViewer) stage.focus({ preventScroll: true });
         gesture = { count, last: p, start: p, span: count === 2 ? span(touches) : 0, finger: count === 1 ? 'waiting' : 'pair' };
         // Wait a moment, so that the first finger of a pinch is not taken for a tap.
         if (count === 1) holdTimer = setTimeout(fingerDown, 70, gesture);
+        return;
+      }
+      if (!touchViewer) {
+        gesture = null;
         return;
       }
       const direct = mode() === 'direct' && !state.buttons;
