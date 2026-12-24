@@ -4,7 +4,17 @@
 
 #include "tr_portal_internal.h"
 
+#include <stdlib.h>
+#include <string.h>
+
 #ifdef TAILREMOTE_HAS_SDBUS
+
+/* xdg-desktop-portal-kde negates the vertical axis (only) of NotifyPointerAxis; other portals
+ * and the EIS path follow the specification, where positive scrolls down. */
+static bool portal_flips_vertical_scroll(void) {
+    const char *desktop = getenv("XDG_CURRENT_DESKTOP");
+    return desktop && strstr(desktop, "KDE") != NULL;
+}
 
 static int portal_input_call(void *ctx, enum tr_portal_input op,
                              double x, double y, int32_t code, uint32_t state) {
@@ -22,6 +32,7 @@ static int portal_input_call(void *ctx, enum tr_portal_input op,
         goto done;
     }
     if (!ps->bus) goto done;
+    if (op == TR_PORTAL_SCROLL && portal_flips_vertical_scroll()) y = -y;
     sd_bus_message *m = NULL;
     r = sd_bus_message_new_method_call(ps->bus, &m, TR_PORTAL_DEST, TR_PORTAL_PATH,
                                        TR_PORTAL_IFACE_RD, methods[op]);
