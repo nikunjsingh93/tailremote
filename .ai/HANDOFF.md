@@ -51,7 +51,8 @@ Done on 2026-12-24:
 - `gradle :app:assembleRelease`: built, for arm64-v8a and armeabi-v7a
 - Linux build and `ctest`, with the X11 backend and for KDE Wayland: 17 of 17 passed in both
 - Clipboard end to end on X11, over plain http with Chromium: short and long text, pictures, own pastes, no recent
-  click. `test_datacontrol` passed in a virtual KWin session. The clipboard on Android is built but not tried yet.
+  click. `test_datacontrol` passed in a virtual KWin session. On Android 13, copying with the phone's own Copy button is
+  noticed and read (5 of 5); sending it to a viewer, Ctrl+C, and pasting into the phone are not tried yet.
 - On the Android 17 phone: tap, hold, swipe, two-finger scroll, pinch, rotation, typing, H.264 and HEVC, waking by
   tap, uploading a file and a folder, sharing through a lock, coming back after an update while locked. A touch
   showed in the browser after 77 ms (median of 20, Wi-Fi).

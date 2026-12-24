@@ -45,10 +45,8 @@ class Copied(private val service: AccessibilityService) {
         val v = object : View(service) {
             override fun onWindowFocusChanged(has: Boolean) {
                 super.onWindowFocusChanged(has)
-                if (!has || window !== this) return
-                val found = read()
-                close()
-                if (!found && again) main.postDelayed({ look(false) }, LOOK, 500)
+                // Not from in here: Android still uses the window after this call, and crashes if it is gone.
+                if (has) main.post { focused(this, again) }
             }
         }
         val p = WindowManager.LayoutParams(1, 1, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
@@ -65,10 +63,21 @@ class Copied(private val service: AccessibilityService) {
         main.postDelayed({ if (window === v) close() }, 800)
     }
 
+    private fun focused(v: View, again: Boolean) {
+        if (window !== v) return
+        val found = read()
+        close()
+        if (!found && again) main.postDelayed({ look(false) }, LOOK, 500)
+    }
+
     private fun close() {
         val v = window ?: return
         window = null
-        windows.removeViewImmediate(v)
+        try {
+            windows.removeViewImmediate(v)
+        } catch (e: RuntimeException) {
+            Log.w("TailRemote", "The window was gone already", e)
+        }
     }
 
     /** True when there was a new copy, also one that is not sent. */
