@@ -3,6 +3,7 @@
 #endif
 
 #include "tr_capture_internal.h"
+#include "tr_x11.h"
 #include "wlr-screencopy-unstable-v1-client-protocol.h"
 
 #include <errno.h>
@@ -445,6 +446,20 @@ int tr_capture_start(tr_capture_t *cap) {
     atomic_store(&cap->stop_req, false);
     atomic_store(&cap->active, true);
 
+#ifdef TAILREMOTE_HAS_X11
+    if (tr_x11_active()) {
+        cap->x11 = tr_x11_capture_create(cap->display_id, atomic_load(&cap->target_fps),
+                                         atomic_load(&cap->show_cursor),
+                                         cap->on_frame, cap->userdata);
+        if (!cap->x11) {
+            atomic_store(&cap->active, false);
+            return -1;
+        }
+        cap->started = true;
+        return 0;
+    }
+#endif
+
     if (tr_capture_detect_backend() == TR_CAPTURE_BACKEND_PORTAL) {
         bool want_virtual = tr_portal_virtual_is_id(cap->display_id);
         uint32_t req_w = 0u, req_h = 0u;
@@ -489,6 +504,14 @@ void tr_capture_stop(tr_capture_t *cap) {
     }
     atomic_store(&cap->stop_req, true);
     atomic_store(&cap->active, false);
+#ifdef TAILREMOTE_HAS_X11
+    if (cap->x11) {
+        tr_x11_capture_destroy(cap->x11);
+        cap->x11 = NULL;
+        cap->started = false;
+        return;
+    }
+#endif
     if (cap->use_portal) {
         if (cap->pw_cap) {
             tr_capture_pw_destroy(cap->pw_cap);
@@ -517,6 +540,12 @@ void tr_capture_set_show_cursor(tr_capture_t *cap, bool show) {
         return;
     }
     bool changed = (atomic_exchange(&cap->show_cursor, show) != show);
+#ifdef TAILREMOTE_HAS_X11
+    if (cap->x11) {
+        tr_x11_capture_set_show_cursor(cap->x11, show);
+        return;
+    }
+#endif
     if (cap->use_portal) {
         if (changed && cap->pw_cap) {
             tr_capture_pw_set_show_cursor(cap->pw_cap, show);
@@ -535,6 +564,12 @@ void tr_capture_set_fps(tr_capture_t *cap, int fps) {
         return;
     }
     int prev = atomic_exchange(&cap->target_fps, fps);
+#ifdef TAILREMOTE_HAS_X11
+    if (cap->x11) {
+        tr_x11_capture_set_fps(cap->x11, fps);
+        return;
+    }
+#endif
     if (cap->use_portal) {
         if (cap->pw_cap) {
             tr_capture_pw_set_fps(cap->pw_cap, fps);
@@ -565,6 +600,12 @@ void tr_capture_request_settle(tr_capture_t *cap) {
     if (!cap) {
         return;
     }
+#ifdef TAILREMOTE_HAS_X11
+    if (cap->x11) {
+        tr_x11_capture_request_settle(cap->x11);
+        return;
+    }
+#endif
     if (cap->use_portal) {
         tr_capture_pw_request_settle(cap->pw_cap);
         return;

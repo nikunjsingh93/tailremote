@@ -174,6 +174,8 @@ struct tr_capture {
     bool                 portal_is_virtual;
     tr_portal_session_t *portal_session;
     tr_capture_pw_t     *pw_cap;
+
+    struct tr_x11_capture *x11; /* set instead of thread/portal on X11 sessions */
 };
 
 bool tr_capture_has_sway_sock(void);

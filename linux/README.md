@@ -2,6 +2,30 @@
 
 Native C11 Wayland host with PipeWire audio, Wayland/portal capture and input, hardware HEVC/H.264 encoding (NVENC, VA-API, and x264/OpenH264 software fallback), native Wayland Hub UI, clipboard sync (`wl-clipboard`), sleep inhibit, Wake-on-LAN, and in-app updates.
 
+## X11 support (added in this fork)
+
+This branch is a modified version of [TailRemote](https://github.com/LewisOrton/tailremote) v2.4.0, changed in December 2026 to add a native X11 host. It is not an official TailRemote release; please report X11 problems here, not upstream.
+
+The X11 backend lives in `src/x11/` and is used only when no Wayland compositor is reachable and `DISPLAY` is set, so Wayland sessions behave as before.
+
+- **Capture:** MIT-SHM, with DAMAGE so a still screen costs almost nothing, RandR monitors and an XFixes cursor
+- **Input:** XTEST mouse, wheel, keyboard and text, including characters the keyboard layout lacks
+- **Clipboard:** text, HTML, images and copied files, without `wl-clipboard`
+
+Extra build packages on Ubuntu / Debian:
+
+```bash
+sudo apt install libxcb1-dev libxcb-shm0-dev libxcb-randr0-dev libxcb-xfixes0-dev \
+  libxcb-damage0-dev libxcb-xtest0-dev libxcb-dpms0-dev xvfb xauth xclip
+cmake -S linux -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DTAILREMOTE_NO_UPDATES=ON
+ninja -C build && ctest --test-dir build --output-on-failure
+build/tailremote up --direct --no-serve --web-dir web
+```
+
+`TAILREMOTE_NO_UPDATES=ON` turns off the in-app updater, which would otherwise offer the official package without X11 support. `-DTAILREMOTE_X11=OFF` leaves the X11 backend out.
+
+Limits: the root window must be 24-bit, the Hub panel still needs Wayland, and sound has not been tested on X11.
+
 ## Install
 
 - **Arch Linux / Omarchy (x86_64):**

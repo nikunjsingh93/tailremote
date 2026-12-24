@@ -4,6 +4,7 @@
 
 #include "tr_capture_internal.h"
 #include "tr_json.h"
+#include "tr_x11.h"
 #include "util/tr_hypr.h"
 #include "xdg-output-unstable-v1-client-protocol.h"
 
@@ -397,6 +398,11 @@ int tr_capture_list_displays(tr_display_t *out, int max_out) {
         }
     }
     int n = list_displays_wayland(out, max_out);
+#ifdef TAILREMOTE_HAS_X11
+    if (n < 0 && tr_x11_active()) {
+        return tr_x11_list_displays(out, max_out);
+    }
+#endif
     if (n >= 0 && n < max_out && tr_capture_detect_backend() == TR_CAPTURE_BACKEND_PORTAL) {
         int32_t vw = 0, vh = 0, vfps = 60;
         float vscale = 1.0f;
@@ -556,6 +562,11 @@ void tr_capture_wake_dpms(void) {
         if (tr_capture_has_sway_sock()) {
             tr_capture_sway_wake_dpms();
         }
+#ifdef TAILREMOTE_HAS_X11
+        else if (tr_x11_active()) {
+            tr_x11_wake();
+        }
+#endif
         return;
     }
     const char *argv_mon[] = {"hyprctl", "-j", "monitors", NULL};

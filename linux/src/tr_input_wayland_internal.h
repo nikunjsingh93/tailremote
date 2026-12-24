@@ -1,6 +1,7 @@
 #pragma once
 
 #include "tr_input.h"
+#include "tr_x11.h"
 #include "input/tr_input_hypr.h"
 #include "input/tr_input_portal.h"
 #include "input/tr_input_xkb.h"
@@ -104,6 +105,7 @@ struct tr_input {
     tr_xkb_t xkb;
     tr_input_hypr_t hypr;
     tr_input_portal_t portal;
+    tr_x11_input_t *x11; /* set instead of the Wayland objects on X11 sessions */
 };
 
 extern const struct wl_keyboard_listener tr_input_keyboard_listener;

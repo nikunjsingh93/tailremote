@@ -1,3 +1,4 @@
+#include "tr_x11.h"
 #include "tr_capture.h"
 #include "tr_encoder.h"
 #include "host/tr_host.h"
@@ -261,11 +262,13 @@ static void print_local_diagnostics(void) {
     const char *desktop = getenv("XDG_CURRENT_DESKTOP");
     const char *wl_dpy = getenv("WAYLAND_DISPLAY");
     const char *hypr_sig = getenv("HYPRLAND_INSTANCE_SIGNATURE");
-    printf("Env:        %s/%s, WAYLAND_DISPLAY=%s, hyprland=%s\n",
+    const char *x_dpy = getenv("DISPLAY");
+    printf("Env:        %s/%s, WAYLAND_DISPLAY=%s, hyprland=%s, DISPLAY=%s\n",
            (sess_type && sess_type[0]) ? sess_type : "unset",
            (desktop && desktop[0]) ? desktop : "unset",
            (wl_dpy && wl_dpy[0]) ? wl_dpy : "unset",
-           (hypr_sig && hypr_sig[0]) ? "yes" : "no");
+           (hypr_sig && hypr_sig[0]) ? "yes" : "no",
+           (x_dpy && x_dpy[0]) ? x_dpy : "unset");
 
     char render_nodes[192];
     tr_diag_format_render_nodes(render_nodes, sizeof(render_nodes));
@@ -317,6 +320,11 @@ static const char *detect_platform_tag(const tr_jv_t *status_root) {
     if (tr_hypr_detect()) {
         return "linux/hyprland";
     }
+#ifdef TAILREMOTE_HAS_X11
+    if (tr_x11_active()) {
+        return "linux/x11";
+    }
+#endif
     return "linux/wayland";
 }
 

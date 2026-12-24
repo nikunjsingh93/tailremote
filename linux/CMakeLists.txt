@@ -33,6 +33,15 @@ find_program(WAYLAND_SCANNER wayland-scanner REQUIRED)
 pkg_check_modules(PIPEWIRE QUIET IMPORTED_TARGET libpipewire-0.3)
 pkg_check_modules(SYSTEMD QUIET IMPORTED_TARGET libsystemd)
 pkg_check_modules(LIBEI QUIET IMPORTED_TARGET libei-1.0>=1.1)
+option(TAILREMOTE_X11 "Build the X11 capture/input/clipboard backend" ON)
+option(TAILREMOTE_NO_UPDATES "Disable the in-app updater (private builds)" OFF)
+if(TAILREMOTE_X11)
+  pkg_check_modules(XCB QUIET IMPORTED_TARGET
+    xcb xcb-shm xcb-randr xcb-xfixes xcb-damage)
+  # Small and often not installed on desktops, so they are linked in statically.
+  find_library(XCB_XTEST_A NAMES libxcb-xtest.a)
+  find_library(XCB_DPMS_A NAMES libxcb-dpms.a)
+endif()
 
 set(TR_WL_GENERATED_HDRS "")
 set(TR_WL_GENERATED_SRCS "")
@@ -248,8 +257,48 @@ if(TR_HAS_FRACTIONAL_SCALE)
   target_compile_definitions(tailremote PRIVATE TAILREMOTE_HAS_FRACTIONAL_SCALE=1)
 endif()
 
+if(TAILREMOTE_NO_UPDATES)
+  target_compile_definitions(tailremote PRIVATE TAILREMOTE_NO_UPDATES=1)
+endif()
+if(TAILREMOTE_X11 AND XCB_FOUND AND XCB_XTEST_A AND XCB_DPMS_A)
+  add_library(tr_x11 STATIC
+    src/x11/tr_x11.c
+    src/x11/tr_x11_capture.c
+    src/x11/tr_x11_input.c
+    src/x11/tr_x11_clipboard.c
+  )
+  target_include_directories(tr_x11 PUBLIC
+    "${CMAKE_CURRENT_SOURCE_DIR}/include"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src"
+  )
+  target_compile_definitions(tr_x11 PRIVATE _GNU_SOURCE)
+  target_compile_options(tr_x11 PRIVATE
+    -Wall -Wextra -Werror
+    $<$<C_COMPILER_ID:GNU>:-Wno-format-truncation>
+    $<$<CONFIG:Release>:-O2 -ffunction-sections -fdata-sections -fvisibility=hidden>
+  )
+  target_link_libraries(tr_x11 PUBLIC
+    "${XCB_XTEST_A}" "${XCB_DPMS_A}" PkgConfig::XCB PkgConfig::WAYLAND_CLIENT pthread m)
+  target_compile_definitions(tailremote PRIVATE TAILREMOTE_HAS_X11=1)
+  target_link_libraries(tailremote PRIVATE tr_x11)
+  message(STATUS "TailRemote: X11 backend enabled")
+else()
+  message(STATUS "TailRemote: X11 backend disabled")
+endif()
+
 include(CTest)
 if(BUILD_TESTING)
+  if(TARGET tr_x11)
+    # Needs an X server it may type into: run it under xvfb-run, never on a real desktop.
+    add_executable(test_x11 tests/test_x11.c src/input/tr_input_xkb.c)
+    target_compile_definitions(test_x11 PRIVATE _GNU_SOURCE)
+    target_compile_options(test_x11 PRIVATE -Wall -Wextra -Werror)
+    target_link_libraries(test_x11 PRIVATE tr_x11 dl)
+    find_program(XVFB_RUN xvfb-run)
+    if(XVFB_RUN)
+      add_test(NAME test_x11 COMMAND ${XVFB_RUN} -a -s "-screen 0 1280x720x24" $<TARGET_FILE:test_x11>)
+    endif()
+  endif()
   add_executable(test_input_xkb
     tests/test_input_xkb.c
     src/input/tr_input_xkb.c
@@ -302,6 +351,10 @@ if(BUILD_TESTING)
   )
   target_link_libraries(test_update_check PRIVATE pthread m)
   add_test(NAME test_update_check COMMAND test_update_check $<TARGET_FILE:tailremote>)
+  if(TAILREMOTE_NO_UPDATES)
+    # Expects the binary to offer an update, which this option turns off.
+    set_tests_properties(test_update_check PROPERTIES DISABLED TRUE)
+  endif()
 
   add_executable(test_wol
     tests/test_wol.c

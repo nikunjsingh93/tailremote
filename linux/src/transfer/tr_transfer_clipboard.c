@@ -1,5 +1,6 @@
 #include "tr_transfer_internal.h"
 #include "tr_input.h"
+#include "tr_x11.h"
 
 #include <ctype.h>
 #include <dirent.h>
@@ -131,6 +132,12 @@ int tr_transfer_clipboard_set_html(tr_transfer_t *t, const char *html, size_t ht
                                    const char *fallback_text, size_t text_len) {
     (void)t;
     if (!html) return -1;
+#ifdef TAILREMOTE_HAS_X11
+    if (tr_x11_active()) {
+        return tr_x11_clipboard_write("text/html", (const uint8_t *)html, html_len,
+                                      fallback_text, text_len);
+    }
+#endif
     if (tr_clipboard_write("text/html", (const uint8_t *)html, html_len) == 0) {
         return 0;
     }

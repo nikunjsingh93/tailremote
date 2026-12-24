@@ -463,6 +463,13 @@ bool tr_update_launch_terminal(const char *latest_version, const char *pkg_url,
 
 bool tr_update_fetch(const char *current_version, const atomic_bool *stop_flag,
                      tr_update_info_t *out) {
+#ifdef TAILREMOTE_NO_UPDATES
+    /* Private build: the official package would silently replace the X11 backend. */
+    (void)stop_flag;
+    (void)current_version;
+    if (out) memset(out, 0, sizeof(*out));
+    return false;
+#endif
     if (!out || !current_version || !current_version[0]) return false;
     if (stop_flag && atomic_load(stop_flag)) return false;
 

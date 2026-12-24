@@ -301,6 +301,17 @@ tr_input_t *tr_input_create_for_display(const char *display_id) {
     }
 
     in->display = wl_display_connect(NULL);
+#ifdef TAILREMOTE_HAS_X11
+    if (!in->display && tr_x11_active()) {
+        in->x11 = tr_x11_input_create(display_id);
+        if (in->x11) {
+            tr_xkb_init(&in->xkb);
+            tr_input_hypr_init(&in->hypr);
+            tr_input_portal_init(&in->portal);
+            return in;
+        }
+    }
+#endif
     if (!in->display) {
         pthread_mutex_destroy(&in->lock);
         free(in);
@@ -364,6 +375,11 @@ void tr_input_set_output(tr_input_t *in, const char *display_id) {
     } else {
         in->target_output_name[0] = '\0';
     }
+#ifdef TAILREMOTE_HAS_X11
+    if (in->x11) {
+        tr_x11_input_set_output(in->x11, display_id);
+    }
+#endif
     if (in->display) {
         tr_input_sync_events_locked(in, true, false);
         in->outputs_dirty = false;
@@ -394,6 +410,10 @@ void tr_input_destroy(tr_input_t *in) {
     tr_input_release_all(in);
 
     pthread_mutex_lock(&in->lock);
+#ifdef TAILREMOTE_HAS_X11
+    tr_x11_input_destroy(in->x11);
+    in->x11 = NULL;
+#endif
     if (in->idle_inhibitor) {
         zwp_idle_inhibitor_v1_destroy(in->idle_inhibitor);
         in->idle_inhibitor = NULL;
@@ -472,6 +492,13 @@ void tr_input_mouse_move(tr_input_t *in, double norm_x, double norm_y) {
     const uint32_t y = (uint32_t)(norm_y * 65535.0 + 0.5);
 
     pthread_mutex_lock(&in->lock);
+#ifdef TAILREMOTE_HAS_X11
+    if (in->x11) {
+        tr_x11_input_move(in->x11, norm_x, norm_y);
+        pthread_mutex_unlock(&in->lock);
+        return;
+    }
+#endif
     tr_input_sync_events_locked(in, false, false);
     if (in->vptr && in->display) {
         zwlr_virtual_pointer_v1_motion_absolute(in->vptr, tr_input_now_ms(), x, y, 65535u, 65535u);
@@ -494,6 +521,13 @@ void tr_input_mouse_button(tr_input_t *in, uint32_t button_index, bool down) {
     }
 
     pthread_mutex_lock(&in->lock);
+#ifdef TAILREMOTE_HAS_X11
+    if (in->x11) {
+        tr_x11_input_button(in->x11, button_index, down);
+        pthread_mutex_unlock(&in->lock);
+        return;
+    }
+#endif
     tr_input_sync_events_locked(in, false, false);
     if (in->vptr && in->display) {
         const uint32_t bit = 1u << button_index;
@@ -532,6 +566,13 @@ void tr_input_mouse_wheel(tr_input_t *in, double dx, double dy) {
     if (dy >  10000.0) dy =  10000.0;
 
     pthread_mutex_lock(&in->lock);
+#ifdef TAILREMOTE_HAS_X11
+    if (in->x11) {
+        tr_x11_input_wheel(in->x11, dx, dy);
+        pthread_mutex_unlock(&in->lock);
+        return;
+    }
+#endif
     tr_input_sync_events_locked(in, false, false);
     if (in->vptr && in->display) {
         const uint32_t ts = tr_input_now_ms();
@@ -561,6 +602,16 @@ void tr_input_magnify(tr_input_t *in, tr_magnify_phase_t phase,
     }
 
     pthread_mutex_lock(&in->lock);
+#ifdef TAILREMOTE_HAS_X11
+    if (in->x11) {
+        if (has_pos && isfinite(norm_x) && isfinite(norm_y) && phase != TR_MAGNIFY_END) {
+            tr_x11_input_move(in->x11, fmin(fmax(norm_x, 0.0), 1.0), fmin(fmax(norm_y, 0.0), 1.0));
+        }
+        tr_x11_input_magnify(in->x11, phase != TR_MAGNIFY_END, isfinite(amount) ? amount : 0.0);
+        pthread_mutex_unlock(&in->lock);
+        return;
+    }
+#endif
     tr_input_sync_events_locked(in, false, false);
     if (!in->vptr && tr_input_portal_is_active(&in->portal)) {
         tr_input_portal_magnify(&in->portal, phase, has_pos, norm_x, norm_y, amount);
@@ -617,6 +668,13 @@ void tr_input_release_all(tr_input_t *in) {
     }
 
     pthread_mutex_lock(&in->lock);
+#ifdef TAILREMOTE_HAS_X11
+    if (in->x11) {
+        tr_x11_input_release_all(in->x11);
+        pthread_mutex_unlock(&in->lock);
+        return;
+    }
+#endif
     if (in->display) {
         const uint32_t ts = tr_input_now_ms();
         bool need_flush = false;
