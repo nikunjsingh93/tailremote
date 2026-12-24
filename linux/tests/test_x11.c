@@ -343,6 +343,29 @@ static void test_clipboard(void) {
     }
 }
 
+static void test_modes(void) {
+    tr_outmode_info_t l;
+    memset(&l, 0, sizeof(l));
+    tr_outmode_add(&l, 1280, 720, 50000, 60000);
+    tr_outmode_add(&l, 1920, 1080, 60000, 60000);
+    tr_outmode_add(&l, 1280, 720, 59940, 60000);
+    tr_outmode_add(&l, 320, 200, 60000, 60000);
+    tr_outmode_sort(&l);
+    CHECK(l.count == 2 && l.modes[0].width == 1920 && l.modes[1].mhz == 59940);
+
+    tr_display_t d[4];
+    CHECK(tr_x11_list_displays(d, 4) >= 1);
+    tr_outmode_info_t info;
+    CHECK(!tr_x11_outmode_info("no-such-monitor", 0, &info));
+    CHECK(tr_x11_outmode_info(d[0].id, 0, &info));
+    CHECK(info.cur.width == scr->width_in_pixels && info.cur.height == scr->height_in_pixels);
+    CHECK(info.count >= 1 && !info.rescaled);
+    tr_outmode_t bogus = {.width = 1234, .height = 700, .mhz = 60000};
+    CHECK(!tr_x11_outmode_apply(d[0].id, &bogus, &bogus));
+    CHECK(tr_x11_outmode_apply(d[0].id, &info.cur, &info.cur));
+    CHECK(tr_x11_list_displays(d, 4) >= 1 && d[0].width == scr->width_in_pixels);
+}
+
 int main(void) {
     c = xcb_connect(NULL, NULL);
     if (xcb_connection_has_error(c)) {
@@ -368,6 +391,7 @@ int main(void) {
     test_cursor();
     test_input();
     test_clipboard();
+    test_modes();
     printf(g_fail ? "%d check(s) FAILED\n" : "all X11 checks passed (%d failures)\n", g_fail);
     return g_fail ? 1 : 0;
 }

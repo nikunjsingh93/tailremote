@@ -1,4 +1,5 @@
 #include "tr_host_internal.h"
+#include "tr_outmode.h"
 #include "tr_serve_error_log.h"
 #include "tr_settings.h"
 #include "wol/tr_wol.h"
@@ -18,6 +19,8 @@
 #define TR_SESSION_CONNECT_TIMEOUT_MS 30000ULL
 #define TR_SESSION_REAP_DISCONN_MS    5000ULL
 #define TR_IDLE_VDISP_CLEANUP_MS      3000ULL
+/* Long enough for a page reload not to flip the monitor back and forth. */
+#define TR_IDLE_MONITOR_RESTORE_MS    10000ULL
 
 static const char *detect_device_type(void) {
     DIR *dir = opendir("/sys/class/power_supply");
@@ -386,6 +389,28 @@ static void cleanup_idle_virtual_display(tr_host_t *host) {
     pthread_mutex_unlock(&host->vdisp_mu);
 }
 
+/* Nobody is watching any more (or we just started after a crash): undo resolution changes. */
+static void restore_idle_monitors(tr_host_t *host) {
+    if (!tr_outmode_changed(NULL)) {
+        host->outmode_idle_since_ms = 0;
+        return;
+    }
+    uint64_t now = tr_host_now_ms();
+    pthread_mutex_lock(&host->vdisp_mu);
+    pthread_mutex_lock(&host->mu);
+    bool active = host_has_active_sessions_locked(host);
+    pthread_mutex_unlock(&host->mu);
+    if (active) {
+        host->outmode_idle_since_ms = 0;
+    } else if (host->outmode_idle_since_ms == 0) {
+        host->outmode_idle_since_ms = now;
+    } else if (now - host->outmode_idle_since_ms >= TR_IDLE_MONITOR_RESTORE_MS) {
+        tr_outmode_restore_all();
+        host->outmode_idle_since_ms = now; /* if that failed, try again after the same wait */
+    }
+    pthread_mutex_unlock(&host->vdisp_mu);
+}
+
 static uint64_t run_update_check(tr_host_t *host, uint64_t now) {
     tr_update_info_t info;
     if (!tr_update_fetch(TAILREMOTE_VERSION, &host->update_stop, &info)) {
@@ -451,6 +476,7 @@ static void *reaper_thread_main(void *arg) {
 
         tr_host_reap_stale_sessions(host);
         cleanup_idle_virtual_display(host);
+        restore_idle_monitors(host);
         uint64_t now = tr_host_now_ms();
         bool periodic_check = (now >= last_ts_check_ms && (now - last_ts_check_ms) >= 30000ULL);
         if (ts_needs_recovery || periodic_check) {
@@ -682,6 +708,7 @@ void tr_host_stop(tr_host_t *host) {
         tr_capture_remove_headless(host->vdisp.name);
         tr_vdisp_clear(&host->vdisp);
     }
+    tr_outmode_restore_all();
 }
 
 void tr_host_destroy(tr_host_t *host) {

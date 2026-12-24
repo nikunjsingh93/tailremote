@@ -136,6 +136,7 @@ set(TR_LINUX_SOURCES
   src/util/tr_diag.c
   src/util/tr_hypr.c
   src/tr_settings.c
+  src/tr_outmode.c
   src/tr_tailscale.c
   src/transfer/tr_transfer.c
   src/transfer/tr_transfer_clipboard.c
@@ -265,6 +266,7 @@ if(TAILREMOTE_X11 AND XCB_FOUND AND XCB_XTEST_A AND XCB_DPMS_A)
     src/x11/tr_x11.c
     src/x11/tr_x11_capture.c
     src/x11/tr_x11_input.c
+    src/x11/tr_x11_mode.c
     src/x11/tr_x11_clipboard.c
   )
   target_include_directories(tr_x11 PUBLIC

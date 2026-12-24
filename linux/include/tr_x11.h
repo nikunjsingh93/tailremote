@@ -7,6 +7,7 @@
  */
 
 #include "tr_capture.h"
+#include "tr_outmode.h"
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -20,6 +21,10 @@ int tr_x11_list_displays(tr_display_t *out, int max_out);
 
 /* Turn the monitor back on and reset the X screen saver. */
 void tr_x11_wake(void);
+
+/* Backend of tr_outmode.h. want_mhz: preferred refresh, 0 = the current one. */
+bool tr_x11_outmode_info(const char *id, int32_t want_mhz, tr_outmode_info_t *out);
+bool tr_x11_outmode_apply(const char *id, const tr_outmode_t *size, const tr_outmode_t *mode);
 
 typedef struct tr_x11_capture tr_x11_capture_t;
 

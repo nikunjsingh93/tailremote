@@ -35,6 +35,16 @@ The viewer toolbar has a **Mouse** menu on computers (not on touch screens). Bot
 
 On KDE Plasma the portal inverts vertical scrolling; this fork corrects it, so the wheel moves the same way as on other desktops.
 
+## Monitor resolution (added in this fork)
+
+The display menu can change the resolution of the real monitor, on X11 (RandR) and on KDE Plasma (`kscreen-doctor`). Nothing changes until you pick something.
+
+- **Host resolution:** every size the monitor offers, plus sizes in the viewer's own shape when the monitor lists none, such as 21:9 for an ultrawide or 1600×720 for a phone. On X11 these are squeezed onto the monitor with a RandR transform, so they look stretched to someone sitting there, and can be larger than the monitor. On KDE they are custom modes, limited to the size of the panel.
+- **Match my screen:** the closest size to the screen you are viewing on.
+- **Restore:** the monitor also goes back by itself about 10 seconds after the last viewer leaves (about 45 if the connection just drops), when the host stops, and after a crash or reboot. A resolution someone has picked by hand in the meantime is left alone.
+
+Rotated monitors get the listed sizes only. With several monitors, X11 keeps those to the right and below attached; this is untested, as are other desktops on Wayland, which do not get the menu.
+
 ## Install
 
 - **Arch Linux / Omarchy (x86_64):**

@@ -98,6 +98,7 @@ struct tr_host {
     bool local_key_written;
     char url[320];
     tr_vdisp_state_t vdisp;
+    uint64_t outmode_idle_since_ms; /* reaper thread only */
     bool serve_started;
     bool serve_owned;
 

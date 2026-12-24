@@ -1,5 +1,6 @@
 #include "tr_host_internal.h"
 #include "capture/tr_portal_session.h"
+#include "tr_outmode.h"
 #include "tr_settings.h"
 #include "wol/tr_wol.h"
 
@@ -29,6 +30,7 @@ void tr_host_write_display_json(tr_jb_t *jb, const tr_display_t *d) {
     if (!d->headless) {
         tr_jb_kv_arr_begin(jb, "modes");
         tr_jb_arr_end(jb);
+        tr_jb_kv_bool(jb, "canRestore", tr_outmode_changed(d->id));
     }
     tr_jb_obj_end(jb);
 }
@@ -64,6 +66,8 @@ static char *build_status_json(tr_host_t *host, const tailhttp_req_t *req, bool 
         cap_vdisp = pcaps.virtual_displays;
         cap_modes = pcaps.display_modes;
     }
+
+    bool monitor_modes = tr_outmode_supported();
 
     tr_jb_t jb;
     tr_jb_init(&jb, 2048);
@@ -103,6 +107,7 @@ static char *build_status_json(tr_host_t *host, const tailhttp_req_t *req, bool 
     tr_jb_kv_bool(&jb, "displayModes", cap_modes);
     tr_jb_kv_bool(&jb, "virtualDisplays", cap_vdisp);
     tr_jb_kv_bool(&jb, "relativeMouse", true);
+    tr_jb_kv_bool(&jb, "monitorModes", monitor_modes);
     tr_jb_kv_bool(&jb, "virtualDisplayDriverInstalled", cap_vdisp);
 
     tr_jb_kv_arr_begin(&jb, "sessions");

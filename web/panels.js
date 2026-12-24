@@ -1,5 +1,5 @@
 import { api } from './api.js';
-import { displayModeControls, getDisplayModeVersion, resolveOfferMaxSize, sameOfferMaxSize, viewerMatchTarget, windowsDisplayModes } from './display-mode.js';
+import { displayModeControls, getDisplayModeVersion, resolveOfferMaxSize, sameOfferMaxSize, viewerMatchTarget, monitorDisplayModes, windowsDisplayModes } from './display-mode.js';
 import { localizeError, t } from './i18n.js';
 import { el, formatNetworkPath, renderStreamPanel, segmentedField } from './panel-stream.js';
 
@@ -315,9 +315,12 @@ export function installPanels({
     // Render cached displays immediately on open.
     renderDisplayList(hostSnapshot);
 
+    const monitorModes =
+      hostSnapshot.platform === 'linux' && Boolean(hostSnapshot.monitorModes) && !getDisplay()?.isVirtual;
     const showModes =
-      hostSnapshot.displayModes !== false &&
-      (hostSnapshot.platform !== 'linux' || Boolean(getDisplay()?.isVirtual));
+      monitorModes ||
+      (hostSnapshot.displayModes !== false &&
+        (hostSnapshot.platform !== 'linux' || Boolean(getDisplay()?.isVirtual)));
     let modeHost = null;
     const geometryChanged = (a, b) =>
       !a || !b || a.width !== b.width || a.height !== b.height || a.pixelWidth !== b.pixelWidth || a.pixelHeight !== b.pixelHeight;
@@ -349,7 +352,9 @@ export function installPanels({
         const connState = getCurrent()?.pc?.connectionState;
         if (applied && (updated.reconnectRequired || !getCurrent()?.id || connState === 'failed' || connState === 'disconnected' || connState === 'closed')) return connect();
       };
-      if (hostData.platform === 'windows') {
+      if (monitorModes) {
+        disposeModes = monitorDisplayModes(modeHost, getDisplay(), modeChanged, touchViewer);
+      } else if (hostData.platform === 'windows') {
         disposeModes = windowsDisplayModes(modeHost, getDisplay(), modeChanged, () => getCurrent()?.id);
       } else {
         disposeModes = displayModeControls(modeHost, getDisplay().id, modeChanged, hostData);

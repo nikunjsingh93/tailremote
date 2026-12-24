@@ -375,3 +375,173 @@ export function windowsDisplayModes(content, display, onChange, sessionID) {
   document.addEventListener('fullscreenchange', render, {signal:controller.signal});
   return () => controller.abort();
 }
+
+const landscape = ({ width, height }) => (width >= height ? { width, height } : { width: height, height: width });
+const sameShape = (a, b, slack = 0.015) =>
+  Math.abs(Math.log((a.width / a.height) / (b.width / b.height))) <= slack;
+const even = (n, step = 2) => Math.max(step, Math.round(n / step) * step);
+
+/* A desktop of the given height in the viewer's shape, shrunk if the monitor cannot go that far. */
+function shapedSize(viewer, height, limits) {
+  const ratio = viewer.width / viewer.height;
+  let h = height;
+  if (h > limits.maxHeight) h = limits.maxHeight;
+  if (h * ratio > limits.maxWidth) h = limits.maxWidth / ratio;
+  return { width: Math.min(limits.maxWidth, even(h * ratio, 8)), height: even(h) };
+}
+
+/*
+ * What to offer for a real monitor. listed: { modes, custom, maxWidth, maxHeight } from the host.
+ * match: closest thing to the viewer's own screen. shaped: extra sizes in the viewer's shape,
+ * for screens (ultrawide, phones) whose shape the monitor does not list.
+ */
+export function monitorSizeChoices(listed, viewer, touch = false) {
+  const modes = Array.isArray(listed?.modes) ? listed.modes : [];
+  const screenSize = landscape(viewer);
+  if (!(screenSize.height > 0) || !modes.length) return { match: null, shaped: [] };
+  /* A phone has many pixels on little glass: 720 lines keep text readable there. */
+  const wantHeight = touch ? 720 : screenSize.height;
+  const smooth = modes.filter((m) => !(m.refreshRate > 0 && m.refreshRate < 50));
+  const pool = smooth.length ? smooth : modes;
+  const inShape = pool.filter((m) => sameShape(m, screenSize));
+  const usable = Boolean(listed.custom) && listed.maxWidth > 0 && listed.maxHeight > 0;
+
+  const shaped = [];
+  if (usable && !inShape.length) {
+    for (const height of [720, 900, 1080, 1440]) {
+      const s = shapedSize(screenSize, height, listed);
+      if (s.width >= 640 && s.height >= 480 && !shaped.some((o) => o.width === s.width)) shaped.push(s);
+    }
+  }
+  const wanted = { width: (wantHeight * screenSize.width) / screenSize.height, height: wantHeight };
+  const distance = (m) => Math.abs(Math.log((m.width * m.height) / (wanted.width * wanted.height)));
+  const exact = !touch && pool.find((m) => m.width === screenSize.width && m.height === screenSize.height);
+  let match = exact || null;
+  if (!match && usable) {
+    const fits =
+      !touch &&
+      screenSize.width <= listed.maxWidth &&
+      screenSize.height <= listed.maxHeight &&
+      screenSize.width % 2 === 0 &&
+      screenSize.height % 2 === 0;
+    const near = inShape.filter((m) => distance(m) < 0.2).sort((a, b) => distance(a) - distance(b))[0];
+    match = near || (fits ? screenSize : shapedSize(screenSize, wantHeight, listed));
+    if (match.width < 640 || match.height < 480) match = null;
+  }
+  if (!match) {
+    const shapeGap = (m) => Math.abs(Math.log((m.width / m.height) / (screenSize.width / screenSize.height)));
+    const bestGap = Math.min(...pool.map(shapeGap));
+    match = pool.filter((m) => shapeGap(m) <= bestGap + 0.015).sort((a, b) => distance(a) - distance(b))[0];
+  }
+  return { match: { width: match.width, height: match.height }, shaped };
+}
+
+/* Real monitors on Linux: any listed size, the viewer's own shape, and a way back. */
+export function monitorDisplayModes(content, display, onChange, touch) {
+  const box = document.getElementById('displayMode').content.firstElementChild.cloneNode(true);
+  applyDomI18n(box);
+  const field = box.querySelector('.field');
+  const select = document.createElement('select');
+  select.setAttribute('aria-label', t('mode.hostResolution'));
+  const label = document.createElement('span');
+  label.textContent = t('mode.hostResolution');
+  field.replaceChildren(label, select);
+  const match = box.querySelector('[data-match]');
+  const restore = box.querySelector('[data-restore]');
+  const modeActions = box.querySelector('.modeActions');
+  const message = box.querySelector('[data-message]');
+  const note = document.createElement('p');
+  note.className = 'sub';
+  note.textContent = t('mode.restoreNote');
+  modeActions.after(note);
+  const base = '/api/displays/' + encodeURIComponent(display.id);
+  const controller = new AbortController();
+  const active = () => !controller.signal.aborted && box.isConnected;
+  let busy = false;
+  let listed = null;
+  let choices = { match: null, shaped: [] };
+
+  const option = (m) => {
+    const slow = m.refreshRate > 0 && m.refreshRate < 50 ? ' (' + m.refreshRate + ' Hz)' : '';
+    const o = new Option(size(m.width, m.height) + slow, m.width + 'x' + m.height);
+    Object.assign(o.dataset, { width: m.width, height: m.height });
+    return o;
+  };
+  function render() {
+    const current = { width: display.pixelWidth, height: display.pixelHeight };
+    choices = monitorSizeChoices(listed, viewerMatchTarget('windows'), touch);
+    const modes = listed?.modes ?? [];
+    const has = (list) => list.some((m) => m.width === current.width && m.height === current.height);
+    const nodes = [];
+    if (!has(modes) && !has(choices.shaped)) nodes.push(option(current));
+    if (choices.shaped.length) {
+      const group = document.createElement('optgroup');
+      group.label = t('mode.shaped');
+      group.append(...choices.shaped.map(option));
+      const rest = document.createElement('optgroup');
+      rest.label = t('mode.monitorSizes');
+      rest.append(...modes.map(option));
+      nodes.push(group, rest);
+    } else {
+      nodes.push(...modes.map(option));
+    }
+    select.replaceChildren(...nodes);
+    select.value = current.width + 'x' + current.height;
+    select.disabled = nodes.length < 1 || !modes.length;
+    const m = choices.match;
+    const matched = Boolean(m) && m.width === current.width && m.height === current.height;
+    match.hidden = !m;
+    match.disabled = matched;
+    if (m) match.textContent = t(matched ? 'mode.matchedSize' : 'mode.matchSize', { size: size(m.width, m.height) });
+    restore.hidden = !display.canRestore;
+    modeActions.hidden = match.hidden && restore.hidden;
+    note.hidden = !display.canRestore;
+  }
+  async function apply(body) {
+    if (!active() || busy) return;
+    bumpDisplayModeVersion();
+    busy = box.disabled = true;
+    message.hidden = true;
+    try {
+      const before = display.pixelWidth * display.pixelHeight;
+      display = await api(base + '/mode', 'POST', body);
+      bumpDisplayModeVersion();
+      if (active()) render();
+      /* The codec level was agreed for the old size, so a bigger picture needs a new session. */
+      const reconnectRequired = display.pixelWidth * display.pixelHeight > before;
+      await onChange({ ...display, reconnectRequired }, true);
+    } catch (err) {
+      if (!active()) return;
+      render();
+      message.textContent = err.message;
+      message.hidden = false;
+    } finally {
+      busy = box.disabled = false;
+    }
+  }
+  match.onclick = () => choices.match && apply(choices.match);
+  restore.onclick = () => apply({ restore: true });
+  select.onchange = () => {
+    const chosen = select.selectedOptions[0];
+    if (chosen) apply({ width: Number(chosen.dataset.width), height: Number(chosen.dataset.height) });
+  };
+  content.append(box);
+  render();
+  api(base + '/modes').then((result) => {
+    if (!active()) return;
+    listed = result;
+    /* Someone else's own scaling is in place: nothing we could safely change. */
+    box.hidden = !result?.modes?.length;
+    if (!busy) render();
+  }).catch((err) => {
+    if (!active()) return;
+    message.textContent = err.message;
+    message.hidden = false;
+  });
+  const { signal } = controller;
+  const redraw = () => { if (!busy) render(); };
+  window.addEventListener('resize', redraw, { signal });
+  screen?.orientation?.addEventListener?.('change', redraw, { signal });
+  document.addEventListener('fullscreenchange', redraw, { signal });
+  return () => controller.abort();
+}

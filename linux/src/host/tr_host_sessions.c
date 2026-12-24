@@ -1,4 +1,5 @@
 #include "tr_host_internal.h"
+#include "tr_outmode.h"
 #include "capture/tr_portal_session.h"
 
 #include <stdio.h>
@@ -473,6 +474,78 @@ static void apply_virtual_display_request(tr_host_t *host, tailhttp_conn_t *conn
     send_virtual_display_response(conn, out_name, pw, ph, scale);
 }
 
+static bool copy_display_id(char *out, size_t cap, const char *start, const char *end) {
+    size_t len = (size_t)(end - start);
+    if (len == 0 || len >= cap) return false;
+    memcpy(out, start, len);
+    out[len] = '\0';
+    return true;
+}
+
+static void send_monitor_modes(tailhttp_conn_t *conn, const char *id) {
+    tr_outmode_info_t info;
+    if (!tr_outmode_info(id, &info)) memset(&info, 0, sizeof(info));
+    tr_jb_t jb;
+    tr_jb_init(&jb, 1024);
+    tr_jb_obj_begin(&jb);
+    tr_jb_kv_arr_begin(&jb, "modes");
+    for (int i = 0; i < info.count; ++i) {
+        tr_jb_obj_begin(&jb);
+        tr_jb_kv_int(&jb, "width", info.modes[i].width);
+        tr_jb_kv_int(&jb, "height", info.modes[i].height);
+        tr_jb_kv_int(&jb, "refreshRate", (info.modes[i].mhz + 500) / 1000);
+        tr_jb_obj_end(&jb);
+    }
+    tr_jb_arr_end(&jb);
+    tr_jb_kv_bool(&jb, "custom", info.custom);
+    tr_jb_kv_int(&jb, "maxWidth", info.max_width);
+    tr_jb_kv_int(&jb, "maxHeight", info.max_height);
+    tr_jb_obj_end(&jb);
+    size_t len = 0;
+    char *json = tr_jb_take(&jb, &len);
+    tailhttp_send_json(conn, 200, json, len, NULL);
+    free(json);
+}
+
+static void set_monitor_mode(tr_host_t *host, tailhttp_conn_t *conn, const tailhttp_req_t *req,
+                             const char *id) {
+    tr_jv_t *body = tr_json_parse(req->body ? req->body : "", req->body_len);
+    bool restore = tr_jv_bool(tr_jv_get(body, "restore"), false);
+    int64_t w = tr_jv_i64(tr_jv_get(body, "width"), 0);
+    int64_t h = tr_jv_i64(tr_jv_get(body, "height"), 0);
+    tr_json_free(body);
+    if (!restore && (w < 1 || h < 1 || w > 16384 || h > 16384)) {
+        tailhttp_send_error(conn, 400, "Invalid display dimensions", NULL, false);
+        return;
+    }
+    pthread_mutex_lock(&host->vdisp_mu);
+    tr_outmode_result_t rc = restore ? tr_outmode_restore(id)
+                                     : tr_outmode_set(id, (int32_t)w, (int32_t)h);
+    pthread_mutex_unlock(&host->vdisp_mu);
+    tr_host_wake_reaper(host);
+    if (rc != TR_OUTMODE_OK) {
+        bool no = rc == TR_OUTMODE_UNSUPPORTED;
+        tailhttp_send_error(conn, no ? 422 : 500,
+                            no ? "This monitor does not support that resolution."
+                               : "Could not change the resolution.", NULL, false);
+        return;
+    }
+    tr_display_t displays[TR_MAX_DISPLAYS];
+    int n = tr_capture_list_displays(displays, TR_MAX_DISPLAYS);
+    for (int i = 0; i < n; ++i) {
+        if (strcmp(displays[i].id, id) != 0) continue;
+        tr_jb_t jb;
+        tr_jb_init(&jb, 256);
+        tr_host_write_display_json(&jb, &displays[i]);
+        size_t len = 0;
+        char *json = tr_jb_take(&jb, &len);
+        tailhttp_send_json(conn, 200, json, len, NULL);
+        free(json);
+        return;
+    }
+    tailhttp_send_error(conn, 404, "This display is unavailable.", NULL, false);
+}
+
 void tr_host_handle_displays(tr_host_t *host, tailhttp_conn_t *conn, const tailhttp_req_t *req) {
     if (strcmp(req->method, "POST") == 0 &&
         (strcmp(req->path, "/api/displays") == 0 || strcmp(req->path, "/api/displays/virtual") == 0)) {
@@ -525,7 +598,12 @@ void tr_host_handle_displays(tr_host_t *host, tailhttp_conn_t *conn, const tailh
         const char *rest = req->path + 14;
         const char *slash = strchr(rest, '/');
         if (slash && strcmp(slash, "/modes") == 0 && strcmp(req->method, "GET") == 0) {
-            tailhttp_send_json(conn, 200, "[]", 2, NULL);
+            char disp_id[64];
+            if (!copy_display_id(disp_id, sizeof(disp_id), rest, slash)) {
+                tailhttp_send_error(conn, 404, "Not found", NULL, false);
+                return;
+            }
+            send_monitor_modes(conn, disp_id);
             return;
         }
         if (slash && strcmp(slash, "/mode") == 0 && strcmp(req->method, "POST") == 0) {
@@ -535,7 +613,7 @@ void tr_host_handle_displays(tr_host_t *host, tailhttp_conn_t *conn, const tailh
             memcpy(disp_id, rest, id_len);
             disp_id[id_len] = '\0';
             if (!is_virtual_display_id(host, disp_id)) {
-                tailhttp_send_error(conn, 422, "Display mode changes are only supported on virtual displays.", NULL, false);
+                set_monitor_mode(host, conn, req, disp_id);
                 return;
             }
             if (tr_capture_detect_backend() == TR_CAPTURE_BACKEND_PORTAL &&
