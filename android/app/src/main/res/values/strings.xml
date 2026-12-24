@@ -1,4 +1,4 @@
 <resources>
     <string name="app_name">TailRemote</string>
-    <string name="control_description">Lets you tap, swipe and type on this phone from the browser you connected with TailRemote. It only acts while someone with your access code is connected, and does not collect anything.</string>
+    <string name="control_description">Lets you tap, swipe, type, copy and paste on this phone from the browser you connected with TailRemote. Text you copy on the phone while someone with your access code is connected is sent to their browser, and nowhere else. It does nothing while nobody is connected.</string>
 </resources>

@@ -14,8 +14,8 @@ android {
         applicationId = "io.github.nikunjsingh93.tailremote"
         minSdk = 26 // the first Android that can hold a finger down across several gestures
         targetSdk = 36
-        versionCode = 2
-        versionName = "$hostVersion-2"
+        versionCode = 3
+        versionName = "$hostVersion-3"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
         externalNativeBuild { cmake { arguments += "-DTAILREMOTE_VERSION=$hostVersion" } }
     }

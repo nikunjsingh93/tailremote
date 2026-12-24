@@ -139,7 +139,18 @@ struct tr_host {
     pthread_cond_t reaper_cv;
     bool reaper_stop;
     atomic_bool update_stop;
+
+    pthread_t clip_thread; /* these three: sleep_inhibit_mu */
+    bool clip_started;
+    int clip_stop_fd;
+    _Atomic uint64_t clip_own_until_ms;
 };
+
+/* tr_host_clipboard.c */
+void tr_host_clipboard_send(tr_host_t *host, const char *text, size_t len); /* no text: something else was copied */
+void tr_host_clipboard_own_write(tr_host_t *host); /* around putting a viewer's clipboard on this one */
+void tr_host_clipboard_start_locked(tr_host_t *host);
+void tr_host_clipboard_stop(tr_host_t *host);
 
 /* tr_host.c */
 uint64_t tr_host_now_ms(void);

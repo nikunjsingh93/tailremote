@@ -205,6 +205,7 @@ void tr_host_sync_sleep_inhibit(tr_host_t *host) {
     bool any_connected = host_any_session_connected_locked(host);
     pthread_mutex_unlock(&host->mu);
     tr_sleep_inhibit_set(&host->sleep_inhibit, any_connected);
+    if (any_connected) tr_host_clipboard_start_locked(host);
     pthread_mutex_unlock(&host->sleep_inhibit_mu);
 }
 
@@ -708,6 +709,7 @@ void tr_host_stop(tr_host_t *host) {
         tr_host_teardown_session_resources(to_close[i]);
     }
     tr_host_sync_sleep_inhibit(host);
+    tr_host_clipboard_stop(host);
 
     if (host->vdisp.name[0]) {
         tr_capture_remove_headless(host->vdisp.name);

@@ -1,4 +1,5 @@
 #include "tr_transfer_internal.h"
+#include "tr_clipboard_datacontrol.h"
 #include "tr_input.h"
 #include "tr_x11.h"
 
@@ -115,7 +116,8 @@ char *tr_transfer_clipboard_get_text(tr_transfer_t *t) {
     char mime[128] = {0};
     uint8_t *data = NULL;
     size_t len = 0;
-    if (tr_clipboard_read(mime, sizeof(mime), &data, &len) != 0 || !data) {
+    if (tr_clipboard_read(mime, sizeof(mime), &data, &len) != 0 || !data ||
+        strncmp(mime, "text/plain", 10) != 0) { /* a picture, for one */
         free(data);
         return strdup("");
     }
@@ -137,6 +139,10 @@ int tr_transfer_clipboard_set_html(tr_transfer_t *t, const char *html, size_t ht
         return tr_x11_clipboard_write("text/html", (const uint8_t *)html, html_len,
                                       fallback_text, text_len);
     }
+#endif
+#ifndef __ANDROID__
+    int dc = tr_dc_write("text/html", (const uint8_t *)html, html_len, fallback_text, text_len);
+    if (dc != TR_DC_UNSUPPORTED) return dc;
 #endif
     if (tr_clipboard_write("text/html", (const uint8_t *)html, html_len) == 0) {
         return 0;

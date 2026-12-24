@@ -16,6 +16,7 @@ object Native {
     @JvmStatic external fun screenDetach()
     @JvmStatic external fun screenPause()
     @JvmStatic external fun frameAvailable()
+    @JvmStatic external fun copied(utf8: ByteArray)
 
     @JvmStatic fun onMove(x: Float, y: Float) { ControlService.touch?.move(x, y) }
     @JvmStatic fun onButton(button: Int, down: Boolean) {

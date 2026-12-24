@@ -27,6 +27,17 @@ Port 7444 must not be forwarded to the internet: the page is plain HTTP.
 
 Files that you send arrive in the phone's Downloads (before Android 10: `Android/data/io.github.nikunjsingh93.tailremote/files/Download`).
 
+### Copy and paste
+
+Text goes both ways. Copy on the phone, with its own Copy button or Ctrl+C, and it is on your computer's clipboard.
+Copy on your computer and press Ctrl+V to paste it into the phone. Notes:
+
+- Android lets only the app in front read the clipboard. So the app notices that Copy was tapped and takes the focus
+  for a moment, with an invisible window of one pixel. Android may show that TailRemote read the clipboard.
+- An app with its own copy button without the word "copy" in it may go unnoticed. Use Ctrl+C there.
+- What a password manager marks as secret stays on the phone. Pictures are not sent.
+- The phone's own Paste button gives what the phone has. Press Ctrl+V to bring over what is on your computer.
+
 ## A phone that nobody is holding
 
 Android asks each time screen sharing starts, and since Android 15 QPR1 it also ends sharing when the phone locks.

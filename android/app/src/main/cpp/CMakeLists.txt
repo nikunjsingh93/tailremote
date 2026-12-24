@@ -46,6 +46,7 @@ set(HOST_SOURCES
   "${LINUX}/src/host/tr_host_offer.c"
   "${LINUX}/src/host/tr_host_sessions.c"
   "${LINUX}/src/host/tr_host_transfer.c"
+  "${LINUX}/src/host/tr_host_clipboard.c"
   "${ROOT}/shared/TailOpus.c"
 )
 file(GLOB ANDROID_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/*.c")

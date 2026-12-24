@@ -3,6 +3,7 @@
 #include "tr_x11.h"
 
 #include <pthread.h>
+#include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -343,6 +344,59 @@ static void test_clipboard(void) {
     }
 }
 
+typedef struct {
+    int stop[2];
+    atomic_int copies, emptied, rc;
+} watch_t;
+static void on_watch(void *u, int emptied) {
+    watch_t *w = (watch_t *)u;
+    atomic_fetch_add(emptied ? &w->emptied : &w->copies, 1);
+}
+static void *watch_main(void *u) {
+    watch_t *w = (watch_t *)u;
+    atomic_store(&w->rc, tr_x11_clipboard_watch(w->stop[0], on_watch, w));
+    return NULL;
+}
+
+static void test_clipboard_watch(void) {
+    watch_t w;
+    memset(&w, 0, sizeof(w));
+    atomic_store(&w.rc, 99);
+    CHECK(pipe(w.stop) == 0);
+    pthread_t th;
+    CHECK(pthread_create(&th, NULL, watch_main, &w) == 0);
+    ms(200);
+    CHECK(atomic_load(&w.copies) == 0); /* what was there before is no news */
+    CHECK(tr_x11_clipboard_write(NULL, (const uint8_t *)"one", 3, NULL, 0) == 0);
+    ms(200);
+    CHECK(atomic_load(&w.copies) == 1);
+
+    /* Another app copies, then closes. */
+    xcb_connection_t *o = xcb_connect(NULL, NULL);
+    xcb_window_t win = xcb_generate_id(o);
+    xcb_create_window(o, XCB_COPY_FROM_PARENT, win, scr->root, 0, 0, 1, 1, 0, XCB_WINDOW_CLASS_INPUT_ONLY,
+                      XCB_COPY_FROM_PARENT, 0, NULL);
+    xcb_intern_atom_reply_t *a = xcb_intern_atom_reply(o, xcb_intern_atom(o, 0, 9, "CLIPBOARD"), NULL);
+    xcb_set_selection_owner(o, win, XCB_ATOM_PRIMARY, XCB_CURRENT_TIME); /* only marked text */
+    xcb_flush(o);
+    ms(200);
+    CHECK(atomic_load(&w.copies) == 1);
+    xcb_set_selection_owner(o, win, a->atom, XCB_CURRENT_TIME);
+    xcb_flush(o);
+    ms(200);
+    CHECK(atomic_load(&w.copies) == 2 && atomic_load(&w.emptied) == 0);
+    free(a);
+    xcb_disconnect(o);
+    ms(200);
+    CHECK(atomic_load(&w.copies) == 2 && atomic_load(&w.emptied) == 1);
+
+    CHECK(write(w.stop[1], "x", 1) == 1);
+    pthread_join(th, NULL);
+    CHECK(atomic_load(&w.rc) == 0);
+    close(w.stop[0]);
+    close(w.stop[1]);
+}
+
 static void test_modes(void) {
     tr_outmode_info_t l;
     memset(&l, 0, sizeof(l));
@@ -391,6 +445,7 @@ int main(void) {
     test_cursor();
     test_input();
     test_clipboard();
+    test_clipboard_watch();
     test_modes();
     printf(g_fail ? "%d check(s) FAILED\n" : "all X11 checks passed (%d failures)\n", g_fail);
     return g_fail ? 1 : 0;

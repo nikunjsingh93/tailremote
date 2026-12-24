@@ -1,4 +1,5 @@
 #include "tr_input.h"
+#include "tr_clipboard_datacontrol.h"
 #include "tr_proc.h"
 #include "tr_x11.h"
 
@@ -11,6 +12,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/prctl.h>
 #include <sys/types.h>
 #include <sys/wait.h>
 #include <time.h>
@@ -131,6 +133,8 @@ int tr_clipboard_read(char *mime_out, size_t mime_cap, uint8_t **data_out, size_
         return tr_x11_clipboard_read(mime_out, mime_cap, data_out, len_out);
     }
 #endif
+    int dc = tr_dc_read(mime_out, mime_cap, data_out, len_out);
+    if (dc != TR_DC_UNSUPPORTED) return dc;
 
     /* Probe advertised MIME types first */
     const char *list_argv[] = { "wl-paste", "--list-types", NULL };
@@ -213,6 +217,8 @@ int tr_clipboard_write(const char *mime, const uint8_t *data, size_t len) {
         return tr_x11_clipboard_write(mime, data, len, NULL, 0);
     }
 #endif
+    int dc = tr_dc_write(mime, data, len, NULL, 0);
+    if (dc != TR_DC_UNSUPPORTED) return dc;
 
     char mime_buf[128];
     if (mime && mime[0] != '\0') {
@@ -325,4 +331,61 @@ int tr_clipboard_write(const char *mime, const uint8_t *data, size_t len) {
     int64_t rem = deadline - monotonic_ms();
     reap_child_with_timeout(pid, rem > 100 ? (int)rem : 100, &exit_code);
     return (exit_code == 0) ? 0 : -1;
+}
+
+/* wl-paste runs a command for every change: one line each. It also reports what is there at the start. */
+static int watch_wl_paste(int stop_fd, void (*changed)(void *userdata, int emptied), void *userdata) {
+    if (!tr_proc_find_in_path("wl-paste")) return -2;
+    int fd[2];
+    if (pipe(fd) != 0) return -1;
+    set_cloexec(fd[0]);
+    set_cloexec(fd[1]);
+    const int64_t started = monotonic_ms();
+    pid_t pid = fork();
+    if (pid == 0) {
+        (void)prctl(PR_SET_PDEATHSIG, SIGTERM);
+        int devnull = open("/dev/null", O_RDWR);
+        if (devnull >= 0) {
+            (void)dup2(devnull, STDIN_FILENO);
+            (void)dup2(devnull, STDERR_FILENO);
+        }
+        (void)dup2(fd[1], STDOUT_FILENO);
+        tr_proc_close_fds_from(3);
+        char *argv[] = { "wl-paste", "--watch", "echo", NULL };
+        execvp(argv[0], argv);
+        _exit(127);
+    }
+    close(fd[1]);
+    int rc = -1;
+    while (pid > 0) {
+        struct pollfd p[2] = {{ .fd = fd[0], .events = POLLIN }, { .fd = stop_fd, .events = POLLIN }};
+        if (poll(p, 2, -1) < 0 && errno != EINTR) break;
+        if (p[1].revents) {
+            rc = 0;
+            break;
+        }
+        if (!p[0].revents) continue;
+        char buf[256];
+        ssize_t n = read(fd[0], buf, sizeof(buf));
+        if (n <= 0) {
+            if (monotonic_ms() - started < 1000) rc = -2; /* this desktop does not allow it */
+            break;
+        }
+        if (monotonic_ms() - started > 500) changed(userdata, 0);
+    }
+    close(fd[0]);
+    if (pid > 0) {
+        (void)kill(pid, SIGTERM);
+        reap_child_with_timeout(pid, 500, NULL);
+    }
+    return rc;
+}
+
+int tr_clipboard_watch(int stop_fd, void (*changed)(void *userdata, int emptied), void *userdata) {
+#ifdef TAILREMOTE_HAS_X11
+    if (tr_x11_active()) return tr_x11_clipboard_watch(stop_fd, changed, userdata);
+#endif
+    int dc = tr_dc_watch(stop_fd, changed, userdata);
+    if (dc != TR_DC_UNSUPPORTED) return dc;
+    return watch_wl_paste(stop_fd, changed, userdata);
 }

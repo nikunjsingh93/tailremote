@@ -59,6 +59,32 @@ export function copyTextViaExecCommand(text) {
   return ok;
 }
 
+/** Copies without a click on a button of ours. On http pages browsers allow it only shortly after some click or key. */
+export function copyTextQuietly(text) {
+  if (typeof document === 'undefined' || typeof document.execCommand !== 'function') return false;
+  if (document.hidden || globalThis.navigator?.userActivation?.isActive === false) return false;
+  // Answering the copy event ourselves needs no text field, so the focus and a phone's keyboard stay as they are.
+  let taken = false;
+  const onCopy = (event) => {
+    if (!event.clipboardData?.setData) return;
+    event.clipboardData.setData('text/plain', text);
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    taken = true;
+  };
+  document.addEventListener('copy', onCopy, { capture: true });
+  let ok = false;
+  try {
+    ok = Boolean(document.execCommand('copy'));
+  } catch {}
+  document.removeEventListener('copy', onCopy, { capture: true });
+  if (ok && taken) return true;
+  const focused = document.activeElement;
+  ok = copyTextViaExecCommand(text);
+  focused?.focus?.({ preventScroll: true });
+  return ok;
+}
+
 export async function copyTextToClipboard(text) {
   if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
     try {

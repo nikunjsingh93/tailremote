@@ -12,6 +12,8 @@ The X11 backend lives in `src/x11/` and is used only when no Wayland compositor 
 - **Input:** XTEST mouse, wheel, keyboard and text, including characters the keyboard layout lacks
 - **Clipboard:** text, HTML, images and copied files, without `wl-clipboard`
 
+Text copied on the host, with a shortcut or a menu, also goes to the viewer's clipboard. This fork added that for X11 and Wayland. On Wayland it uses `ext-data-control-v1` (KDE Plasma and others), or else `wl-paste --watch`. On a plain `http://` page the browser allows it only within a few seconds of a click or key press; after that the page shows a Copy button.
+
 Extra build packages on Ubuntu / Debian:
 
 ```bash

@@ -33,9 +33,10 @@ void tr_capture_set_show_cursor(tr_capture_t *c, bool show) { (void)c; (void)sho
 bool tr_capture_supports_virtual_display(void) { return false; }
 tr_portal_vdisp_caps_t tr_portal_detect_vdisp_caps(void) { return (tr_portal_vdisp_caps_t){false, false}; }
 
-int tr_clipboard_read(char *mime, size_t cap, uint8_t **data, size_t *len) {
-    (void)mime; (void)cap; (void)data; (void)len;
-    return -1;
+/* Copied.kt watches instead. */
+int tr_clipboard_watch(int stop_fd, void (*changed)(void *userdata, int emptied), void *userdata) {
+    (void)stop_fd; (void)changed; (void)userdata;
+    return -2;
 }
 int tr_drop_target_probe(double x, double y, const char *id, tr_drop_target_t *out) {
     (void)x; (void)y; (void)id; (void)out;

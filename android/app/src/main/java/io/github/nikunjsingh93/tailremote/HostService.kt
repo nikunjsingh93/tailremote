@@ -33,6 +33,8 @@ import android.os.PowerManager
 import android.util.Log
 import android.view.Surface
 import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /** Keeps the host running, and shares the screen once its owner has allowed that. */
 class HostService : Service() {
@@ -46,7 +48,8 @@ class HostService : Service() {
     private var texture: SurfaceTexture? = null
     private var surface: Surface? = null
     private var size = 0 to 0
-    private var watched = false
+    @Volatile private var watched = false
+    val isWatched get() = watched
     private var endedByLock = false
     private lateinit var received: Received
 
@@ -167,10 +170,19 @@ class HostService : Service() {
     }
 
     fun setClipboard(text: String): Boolean {
+        // The viewer pastes as soon as this returns.
+        val done = CountDownLatch(1)
+        var ok = false
         main.post {
-            getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("TailRemote", text))
+            try {
+                getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(Copied.LABEL, text))
+                ok = true
+            } catch (e: RuntimeException) {
+                Log.w(TAG, "The clipboard did not take the text", e) // too long, for one
+            }
+            done.countDown()
         }
-        return true
+        return done.await(2, TimeUnit.SECONDS) && ok
     }
 
     // ---- sharing the screen ----

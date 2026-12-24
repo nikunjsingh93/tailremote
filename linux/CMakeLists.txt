@@ -76,6 +76,7 @@ tr_add_wayland_protocol("${WAYLAND_PROTOCOLS_DIR}/unstable/idle-inhibit/idle-inh
 tr_add_wayland_protocol("${WAYLAND_PROTOCOLS_DIR}/unstable/xdg-output/xdg-output-unstable-v1.xml" "xdg-output-unstable-v1")
 tr_add_wayland_protocol("${WAYLAND_PROTOCOLS_DIR}/stable/xdg-shell/xdg-shell.xml" "xdg-shell")
 tr_add_wayland_protocol("${WAYLAND_PROTOCOLS_DIR}/unstable/xdg-decoration/xdg-decoration-unstable-v1.xml" "xdg-decoration-unstable-v1")
+tr_add_wayland_protocol("${CMAKE_CURRENT_SOURCE_DIR}/protocols/ext-data-control-v1.xml" "ext-data-control-v1")
 set(TR_WL_FRACTIONAL_XML "${WAYLAND_PROTOCOLS_DIR}/staging/fractional-scale/fractional-scale-v1.xml")
 set(TR_WL_VIEWPORTER_XML "${WAYLAND_PROTOCOLS_DIR}/stable/viewporter/viewporter.xml")
 set(TR_HAS_FRACTIONAL_SCALE 0)
@@ -152,6 +153,7 @@ set(TR_LINUX_SOURCES
   src/host/tr_host_offer.c
   src/host/tr_host_sessions.c
   src/host/tr_host_transfer.c
+  src/host/tr_host_clipboard.c
   src/host/tr_update.c
   src/capture/tr_capture_hypr.c
   src/capture/tr_capture_displays.c
@@ -182,6 +184,7 @@ set(TR_LINUX_SOURCES
   src/input/tr_input_xkb.c
   src/input/tr_input_hypr.c
   src/tr_clipboard_wayland.c
+  src/tr_clipboard_datacontrol.c
   src/tr_wayland_dnd.c
   src/tr_wayland_dnd_protocol.c
   src/tr_drop_target_hypr.c
@@ -302,6 +305,19 @@ if(BUILD_TESTING)
       add_test(NAME test_x11 COMMAND ${XVFB_RUN} -a -s "-screen 0 1280x720x24" $<TARGET_FILE:test_x11>)
     endif()
   endif()
+  # Needs a Wayland compositor of its own: see the top of the file. Built here, run by hand.
+  add_executable(test_datacontrol
+    tests/test_datacontrol.c
+    src/tr_clipboard_datacontrol.c
+    "${CMAKE_CURRENT_BINARY_DIR}/ext-data-control-v1-protocol.c"
+    "${CMAKE_CURRENT_BINARY_DIR}/ext-data-control-v1-client-protocol.h"
+  )
+  target_include_directories(test_datacontrol PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src" "${CMAKE_CURRENT_BINARY_DIR}")
+  target_compile_definitions(test_datacontrol PRIVATE _GNU_SOURCE)
+  target_compile_options(test_datacontrol PRIVATE -Wall -Wextra -Werror)
+  target_link_libraries(test_datacontrol PRIVATE PkgConfig::WAYLAND_CLIENT pthread)
+  add_dependencies(test_datacontrol tailremote)
+
   add_executable(test_input_xkb
     tests/test_input_xkb.c
     src/input/tr_input_xkb.c

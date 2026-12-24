@@ -87,7 +87,7 @@ void tr_host_handle_drop_target(tr_host_t *host, tailhttp_conn_t *conn, const ta
     free(json);
 }
 
-void tr_host_handle_clipboard(tr_host_t *host, tailhttp_conn_t *conn, const tailhttp_req_t *req) {
+static void handle_clipboard(tr_host_t *host, tailhttp_conn_t *conn, const tailhttp_req_t *req) {
     if (strcmp(req->method, "GET") == 0) {
         char *text = tr_transfer_clipboard_get_text(host->transfer);
         tr_jb_t jb;
@@ -270,6 +270,13 @@ void tr_host_handle_clipboard(tr_host_t *host, tailhttp_conn_t *conn, const tail
 
     tr_json_free(body);
     tailhttp_send_error(conn, 400, "Expected clipboard text, html, or files", NULL, false);
+}
+
+void tr_host_handle_clipboard(tr_host_t *host, tailhttp_conn_t *conn, const tailhttp_req_t *req) {
+    bool write = strcmp(req->method, "GET") != 0;
+    if (write) tr_host_clipboard_own_write(host);
+    handle_clipboard(host, conn, req);
+    if (write) tr_host_clipboard_own_write(host);
 }
 
 typedef struct {

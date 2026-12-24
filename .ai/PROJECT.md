@@ -30,6 +30,8 @@ browser's `localStorage`, per host and display.
   Added here: `gamepad.js`, `touch-controls.js`, `display-mode.js`, `phone-host.js`.
 - `linux/src/host/`: HTTP API, sessions, WebRTC offers. **Also compiled into the Android app.**
 - `linux/src/x11/`: X11 backend. `tr_x11_capture.c`, `_input.c`, `_clipboard.c`, `_mode.c` (RandR).
+- `linux/src/host/tr_host_clipboard.c`: tells viewers what was copied. The watching is in `tr_x11_clipboard.c`
+  (XFixes) and `tr_clipboard_datacontrol.c` (Wayland). On Android, `Copied.kt` does it.
 - `linux/src/tr_outmode.c`: changing and restoring the monitor's resolution. `linux/src/tr_gamepad.c`: uinput.
 - `android/app/src/main/cpp/`: screen, encoder and JNI, plus `tr_android_stubs.c` for what a phone lacks.
 - `android/app/src/main/java/.../`: `HostService` (lifetime, sharing), `ControlService` + `Touch` + `Keys`
@@ -49,6 +51,11 @@ browser's `localStorage`, per host and display.
 5. A new viewer replaces the current one: the old page gets `session-replaced`. This is upstream's design.
 
 **X11** is used only when no Wayland compositor is reachable and `DISPLAY` is set.
+
+**Clipboard**, host to viewer: a change on the host sends message 0x12 with the text, or only a flag when it is over
+8 KB and the page fetches `/api/clipboard`. 0x15 means something else was copied, so the next paste must not replace
+it. Changes right after a viewer's own paste are ignored. Viewer to host: the page posts its clipboard before Ctrl+V.
+On `http://` pages browsers offer no clipboard API, so the page answers a `copy` event (`copyTextQuietly`).
 
 **Android** picture path: MediaProjection > virtual display > SurfaceTexture > one OpenGL thread > each
 viewer's MediaCodec encoder. The last picture stays in the texture and is sent again every 250 ms on a still

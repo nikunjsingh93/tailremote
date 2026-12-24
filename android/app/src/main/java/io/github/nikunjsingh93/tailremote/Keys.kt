@@ -12,7 +12,7 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
 
 /** Types into whatever text field has the cursor, and runs the phone's own buttons. */
-class Keys(private val service: AccessibilityService, private val handler: Handler) {
+class Keys(private val service: AccessibilityService, private val handler: Handler, private val copied: Copied) {
 
     fun text(s: String) = handler.post { insert(s) }
 
@@ -121,14 +121,38 @@ class Keys(private val service: AccessibilityService, private val handler: Handl
     }
 
     private fun shortcut(code: String) {
+        val menu = MENU[code]
+        if (menu != null && Build.VERSION.SDK_INT >= 33 && connection()?.performContextMenuAction(menu) != null) {
+            if (code == "KeyC" || code == "KeyX") copied.soon()
+            return
+        }
         val node = focused()
         when (code) {
             "KeyA" -> if (node != null) select(node, 0, node.text?.length ?: 0)
-            "KeyC" -> node?.performAction(AccessibilityNodeInfo.ACTION_COPY)
-            "KeyX" -> node?.performAction(AccessibilityNodeInfo.ACTION_CUT)
+            "KeyC" -> {
+                (node ?: selected(service.rootInActiveWindow))?.performAction(AccessibilityNodeInfo.ACTION_COPY)
+                copied.soon()
+            }
+            "KeyX" -> {
+                node?.performAction(AccessibilityNodeInfo.ACTION_CUT)
+                copied.soon()
+            }
             "KeyV" -> node?.performAction(AccessibilityNodeInfo.ACTION_PASTE)
             else -> KEYS[code]?.let { special(it, CTRL) }
         }
+    }
+
+    /** Text that is marked somewhere it cannot be edited, such as in a message. */
+    private fun selected(root: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
+        val rest = ArrayDeque(listOfNotNull(root))
+        var seen = 0
+        while (rest.isNotEmpty() && seen++ < 1500) {
+            val n = rest.removeFirst()
+            if (n.textSelectionStart >= 0 && n.textSelectionStart != n.textSelectionEnd &&
+                AccessibilityAction.ACTION_COPY in n.actionList) return n
+            for (i in 0 until n.childCount) n.getChild(i)?.let { rest.add(it) }
+        }
+        return null
     }
 
     private companion object {
@@ -136,6 +160,9 @@ class Keys(private val service: AccessibilityService, private val handler: Handl
         const val CTRL = 2
         const val ALT = 4
         const val META = 8
+
+        val MENU = mapOf("KeyA" to android.R.id.selectAll, "KeyC" to android.R.id.copy,
+            "KeyX" to android.R.id.cut, "KeyV" to android.R.id.paste)
 
         val BUTTONS = buildMap {
             put("Escape", AccessibilityService.GLOBAL_ACTION_BACK)

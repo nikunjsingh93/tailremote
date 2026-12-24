@@ -20,6 +20,9 @@ static tr_host_t *g_host;
 static char g_avc[128], g_hevc[128], g_type[16] = "phone";
 static char g_name[64] = "android";
 static atomic_bool g_accessibility;
+static pthread_mutex_t g_copied_mu = PTHREAD_MUTEX_INITIALIZER;
+static char *g_copied; /* the text last copied on the phone while somebody watched */
+static size_t g_copied_len;
 
 static void detach(void *p) {
     (void)p;
@@ -172,6 +175,30 @@ static void n_frame_available(JNIEnv *env, jclass c) {
     tr_screen_frame_available();
 }
 
+static void set_copied(char *text, size_t len) {
+    pthread_mutex_lock(&g_copied_mu);
+    free(g_copied);
+    g_copied = text;
+    g_copied_len = len;
+    pthread_mutex_unlock(&g_copied_mu);
+}
+
+/* Something was copied on the phone. No text: it is not text, or it is a secret. */
+static void n_copied(JNIEnv *env, jclass c, jbyteArray utf8) {
+    (void)c;
+    size_t len = (size_t)(*env)->GetArrayLength(env, utf8);
+    if (len > 1000000) return;
+    char *text = malloc(len + 1);
+    if (!text) return;
+    (*env)->GetByteArrayRegion(env, utf8, 0, (jsize)len, (jbyte *)text);
+    text[len] = '\0';
+
+    set_copied(text, len);
+    pthread_mutex_lock(&g_mu);
+    if (g_host) tr_host_clipboard_send(g_host, text, len);
+    pthread_mutex_unlock(&g_mu);
+}
+
 static const JNINativeMethod k_methods[] = {
     {"start", "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;"
               "ILjava/lang/String;Ljava/lang/String;)Z", (void *)n_start},
@@ -183,6 +210,7 @@ static const JNINativeMethod k_methods[] = {
     {"screenDetach", "()V", (void *)n_screen_detach},
     {"screenPause", "()V", (void *)n_screen_pause},
     {"frameAvailable", "()V", (void *)n_frame_available},
+    {"copied", "([B)V", (void *)n_copied},
 };
 
 __attribute__((visibility("default"))) jint JNI_OnLoad(JavaVM *vm, void *reserved) {
@@ -285,7 +313,20 @@ void tr_input_release_all(tr_input_t *in) {
     if (in) CALL(g_release);
 }
 
-/* The phone's clipboard can be set from here, but Android lets only the app in front read it. */
+/* What Copied.kt last sent. Android does not let this read the clipboard itself. */
+int tr_clipboard_read(char *mime, size_t cap, uint8_t **data, size_t *len) {
+    int rc = -1;
+    pthread_mutex_lock(&g_copied_mu);
+    if (g_copied && (*data = malloc(g_copied_len + 1)) != NULL) {
+        memcpy(*data, g_copied, g_copied_len + 1);
+        *len = g_copied_len;
+        snprintf(mime, cap, "text/plain;charset=utf-8");
+        rc = 0;
+    }
+    pthread_mutex_unlock(&g_copied_mu);
+    return rc;
+}
+
 int tr_clipboard_write(const char *mime, const uint8_t *data, size_t len) {
     if (!mime || !data || strncmp(mime, "text/plain", 10) != 0 || len > 1000000) return -1;
     JNIEnv *env = tr_jni_env();
@@ -306,5 +347,6 @@ void tr_sleep_inhibit_init(tr_sleep_inhibit_t *inh) {
 void tr_sleep_inhibit_set(tr_sleep_inhibit_t *inh, bool active) {
     if ((inh->pid != 0) == active) return;
     inh->pid = active ? 1 : 0;
+    if (!active) set_copied(NULL, 0);
     CALL(g_viewers, (jboolean)active);
 }

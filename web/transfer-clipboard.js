@@ -1,5 +1,5 @@
 import { api } from './api.js';
-import { copyTextViaExecCommand, extractClipboardData, hasHtmlMedia, mimeToExt } from './clipboard-data.js';
+import { copyTextQuietly, copyTextViaExecCommand, extractClipboardData, hasHtmlMedia, mimeToExt } from './clipboard-data.js';
 import { t } from './i18n.js';
 import { formatBytes, uploadPastedFiles } from './transfer-queue.js';
 
@@ -577,6 +577,11 @@ export function installClipboard({
         autoHideMs: 8000,
       });
     };
+    if (!navigator.clipboard?.writeText && text && copyTextQuietly(text)) {
+      markCopied();
+      showTransferToast(label, { autoHideMs: 1500 });
+      return;
+    }
     if (
       !navigator.clipboard?.writeText ||
       (!fromUserGesture && (document.hidden || (typeof document.hasFocus === 'function' && !document.hasFocus())))

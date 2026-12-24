@@ -14,8 +14,9 @@
 
 ## Recently completed
 
-- Android app 2.4.0-2: one finger swipes on laptops with a touch screen. Built and unit tested, not yet tried on a
-  real touch screen
+- Copying text on the host puts it on the viewer's computer: X11, Wayland and Android (2.4.0-3). Pasting the other
+  way existed on Linux, and now has a background path on KDE Plasma and works on Android
+- One finger swipes on laptops with a touch screen, for Android hosts. Unit tested, not yet tried on a real one
 - Start page (`startpage/`): lists all devices and opens them. Runs as a container on the owner's server
 - `tailremote-code`: prints the access code in a terminal, for hosts without the Hub panel
 - Android host app, and the finger mode and Back/Home/Recents buttons in the viewer
@@ -25,6 +26,8 @@
 
 ## Files changed most recently
 
+- Clipboard: `linux/src/host/tr_host_clipboard.c`, `linux/src/tr_clipboard_datacontrol.*`,
+  `linux/protocols/ext-data-control-v1.xml`, `android/.../Copied.kt` (all new), `Keys.kt`, `web/clipboard-data.js`
 - `startpage/`: all new. `linux/packaging/tailremote-code` and its part in `linux/README.md`
 - `android/`: all new
 - `web/phone-host.js` (new), `web/input-touch.js` (finger mode), `web/mobile-ui.js` (movable buttons are now
@@ -38,16 +41,17 @@ None. Everything is committed.
 ## Known issues
 
 - Android has no sound: `tr_audio_*` in `tr_android_stubs.c` does nothing.
-- The other hosts do not serve the newest `web/` files yet. Nothing there needs them, as the changes are for
-  phones.
+- Swipes from a laptop's touch screen do nothing on Linux hosts.
 
 ## Verification
 
 Done on 2026-12-24:
 
-- `node --test tests/*.test.mjs`: 63 passed, 0 failed
+- `node --test tests/*.test.mjs`: 65 passed, 0 failed
 - `gradle :app:assembleRelease`: built, for arm64-v8a and armeabi-v7a
 - Linux build and `ctest`, with the X11 backend and for KDE Wayland: 17 of 17 passed in both
+- Clipboard end to end on X11, over plain http with Chromium: short and long text, pictures, own pastes, no recent
+  click. `test_datacontrol` passed in a virtual KWin session. The clipboard on Android is built but not tried yet.
 - On the Android 17 phone: tap, hold, swipe, two-finger scroll, pinch, rotation, typing, H.264 and HEVC, waking by
   tap, uploading a file and a folder, sharing through a lock, coming back after an update while locked. A touch
   showed in the browser after 77 ms (median of 20, Wi-Fi).

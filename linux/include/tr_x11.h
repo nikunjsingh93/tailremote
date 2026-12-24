@@ -55,3 +55,4 @@ void tr_x11_input_release_all(tr_x11_input_t *in);
 int tr_x11_clipboard_read(char *mime_out, size_t mime_cap, uint8_t **data_out, size_t *len_out);
 int tr_x11_clipboard_write(const char *mime, const uint8_t *data, size_t len,
                            const char *alt_text, size_t alt_len);
+int tr_x11_clipboard_watch(int stop_fd, void (*changed)(void *userdata, int emptied), void *userdata);

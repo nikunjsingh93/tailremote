@@ -69,6 +69,9 @@ void tr_input_set_idle_inhibit(tr_input_t *in, bool active);
  * On success, *data_out is heap-allocated and NUL-terminated at (*data_out)[*len_out]; caller frees *data_out. */
 int tr_clipboard_read(char *mime_out, size_t mime_cap, uint8_t **data_out, size_t *len_out);
 int tr_clipboard_write(const char *mime, const uint8_t *data, size_t len);
+/* Calls changed() whenever something else is copied, with emptied set when the clipboard's owner went
+ * away instead. Blocks until stop_fd can be read (returns 0). -1: failed, try later. -2: not possible here. */
+int tr_clipboard_watch(int stop_fd, void (*changed)(void *userdata, int emptied), void *userdata);
 
 /* Dynamic drag-drop target probe (Phase 2) via hyprctl clients + /proc/<pid>/cwd. */
 int tr_drop_target_probe(double norm_x, double norm_y, const char *display_id,

@@ -9,6 +9,7 @@
 #include <sys/eventfd.h>
 #include <time.h>
 #include <unistd.h>
+#include <xcb/xfixes.h>
 
 /*
  * X11 has no clipboard storage: whoever copied must stay around and hand the data over on
@@ -668,5 +669,65 @@ int tr_x11_clipboard_read(char *mime_out, size_t mime_cap, uint8_t **data_out, s
     }
     free(ow);
     xcb_disconnect(rd.c);
+    return rc;
+}
+
+/* ---- watching ---- */
+
+int tr_x11_clipboard_watch(int stop_fd, void (*changed)(void *userdata, int emptied), void *userdata) {
+    xcb_screen_t *screen = NULL;
+    xcb_connection_t *c = tr_x11_connect(&screen);
+    if (!c) {
+        return -1;
+    }
+    const xcb_query_extension_reply_t *ext = xcb_get_extension_data(c, &xcb_xfixes_id);
+    xcb_xfixes_query_version_reply_t *v =
+        ext && ext->present ? xcb_xfixes_query_version_reply(c, xcb_xfixes_query_version(c, 5, 0), NULL) : NULL;
+    if (!v) {
+        xcb_disconnect(c);
+        return -2;
+    }
+    free(v);
+    xcb_window_t win = xcb_generate_id(c);
+    xcb_create_window(c, XCB_COPY_FROM_PARENT, win, screen->root, -10, -10, 1, 1, 0,
+                      XCB_WINDOW_CLASS_INPUT_ONLY, XCB_COPY_FROM_PARENT, 0, NULL);
+    xcb_xfixes_select_selection_input(c, win, tr_x11_atom(c, "CLIPBOARD"),
+                                      XCB_XFIXES_SELECTION_EVENT_MASK_SET_SELECTION_OWNER |
+                                          XCB_XFIXES_SELECTION_EVENT_MASK_SELECTION_WINDOW_DESTROY |
+                                          XCB_XFIXES_SELECTION_EVENT_MASK_SELECTION_CLIENT_CLOSE);
+    xcb_flush(c);
+
+    int rc = -1;
+    while (!xcb_connection_has_error(c)) {
+        xcb_generic_event_t *ev;
+        bool any = false, owned = false;
+        while ((ev = xcb_poll_for_event(c)) != NULL) {
+            if ((ev->response_type & 0x7Fu) == ext->first_event + XCB_XFIXES_SELECTION_NOTIFY) {
+                const xcb_xfixes_selection_notify_event_t *sn = (const xcb_xfixes_selection_notify_event_t *)ev;
+                bool now_owned = sn->subtype == XCB_XFIXES_SELECTION_EVENT_SET_SELECTION_OWNER &&
+                                 sn->owner != XCB_NONE;
+                if (any && owned != now_owned) {
+                    changed(userdata, !owned);
+                }
+                any = true;
+                owned = now_owned;
+            }
+            free(ev);
+        }
+        if (any) {
+            changed(userdata, !owned);
+            continue;
+        }
+        struct pollfd p[2] = {
+            {.fd = xcb_get_file_descriptor(c), .events = POLLIN},
+            {.fd = stop_fd, .events = POLLIN},
+        };
+        (void)poll(p, 2, -1);
+        if (p[1].revents) {
+            rc = 0;
+            break;
+        }
+    }
+    xcb_disconnect(c);
     return rc;
 }
