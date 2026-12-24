@@ -542,3 +542,48 @@ test('inputSender encodes binary text (0x07) and magnify (0x08), and decodeHostM
   assert.equal(decodeHostMessage(new Uint8Array([0x16, 9, 0, 0, 0, 0])), null);
   assert.equal(decodeHostMessage(new Uint8Array([0xff])), null);
 });
+
+test('inputSender sums relative moves, never drops them, and keeps them ahead of buttons', () => {
+  const frames = [];
+  const channel = {
+    readyState: 'open',
+    bufferedAmount: 0,
+    send(data) {
+      const bytes = data instanceof ArrayBuffer ? new Uint8Array(data.slice(0)) : new Uint8Array(data);
+      frames.push(bytes);
+    },
+  };
+  const mouseChannel = { readyState: 'open', bufferedAmount: 0, send() { throw new Error('must be reliable'); } };
+  const send = inputSender(channel, mouseChannel);
+  const rel = (f) => {
+    const v = new DataView(f.buffer, f.byteOffset, f.byteLength);
+    return [f[0], v.getFloat32(2, true), v.getFloat32(6, true)];
+  };
+
+  send({ type: 'relmove', dx: 5, dy: -3, modifiers: 0 });
+  assert.deepEqual(rel(frames[0]), [0x09, 5, -3]);
+
+  channel.bufferedAmount = 100;
+  send({ type: 'relmove', dx: 1.5, dy: 2, modifiers: 0 });
+  send({ type: 'relmove', dx: 1.5, dy: 2, modifiers: 0 });
+  assert.equal(frames.length, 1);
+  send({ type: 'pointer', action: 'down', button: 2, buttons: 2, x: 0.5, y: 0.5, modifiers: 1, relative: true });
+  assert.equal(frames.length, 3);
+  assert.deepEqual(rel(frames[1]), [0x09, 3, 4]);
+  assert.deepEqual([...frames[2]], [0x0a, 1, 2, 1]);
+  send({ type: 'pointer', action: 'up', button: 2, buttons: 0, x: 0.5, y: 0.5, modifiers: 0, relative: true });
+  assert.deepEqual([...frames[3]], [0x0a, 0, 2, 0]);
+});
+
+test('inputSender does not replay an old hover position once relative input starts', () => {
+  const tags = [];
+  const channel = { readyState: 'open', bufferedAmount: 0, send: (d) => tags.push(new Uint8Array(d)[0]) };
+  const mouseChannel = { readyState: 'open', bufferedAmount: 0, send() {} };
+  const send = inputSender(channel, mouseChannel);
+  send({ type: 'pointer', action: 'move', button: 0, buttons: 0, x: 0.1, y: 0.9, modifiers: 0 });
+  send({ type: 'relmove', dx: 4, dy: 0, modifiers: 0 });
+  send({ type: 'pointer', action: 'down', button: 0, buttons: 1, x: 0.1, y: 0.9, modifiers: 0, relative: true });
+  send({ type: 'wheel', dx: 0, dy: 100, modifiers: 0 });
+  send({ type: 'key', action: 'down', code: 'KeyW', modifiers: 0, repeat: false });
+  assert.deepEqual(tags, [0x09, 0x0a, 0x04, 0x05]);
+});

@@ -47,6 +47,7 @@ struct tr_x11_input {
     bool     pressed[256];    /* by X keycode */
     uint32_t buttons;         /* by DOM button index */
     double   wheel_x, wheel_y;
+    double   rel_x, rel_y;    /* sub-pixel remainder of relative motion */
     bool     magnify_ctrl;
 
     uint8_t  synth_mods;      /* TR_MOD_* pressed only because of a hint */
@@ -249,6 +250,20 @@ void tr_x11_input_move(tr_x11_input_t *in, double nx, double ny) {
     int y = in->mon.y + (int)(ny * (in->mon.height - 1) + 0.5);
     fake(in, XCB_MOTION_NOTIFY, 0, (int16_t)x, (int16_t)y);
     xcb_flush(in->c);
+}
+
+void tr_x11_input_move_rel(tr_x11_input_t *in, double dx, double dy) {
+    in->rel_x += dx;
+    in->rel_y += dy;
+    int x = (int)in->rel_x;
+    int y = (int)in->rel_y;
+    in->rel_x -= x;
+    in->rel_y -= y;
+    if (x != 0 || y != 0) {
+        /* detail 1 = relative. Also produces the XInput2 raw events most games read. */
+        fake(in, XCB_MOTION_NOTIFY, 1, (int16_t)x, (int16_t)y);
+        xcb_flush(in->c);
+    }
 }
 
 static uint8_t dom_button_to_x(uint32_t b) {
@@ -506,5 +521,6 @@ void tr_x11_input_release_all(tr_x11_input_t *in) {
     }
     in->buttons = 0;
     in->wheel_x = in->wheel_y = 0;
+    in->rel_x = in->rel_y = 0;
     xcb_flush(in->c);
 }

@@ -26,6 +26,15 @@ build/tailremote up --direct --no-serve --web-dir web
 
 Limits: the root window must be 24-bit, the Hub panel still needs Wayland, and sound has not been tested on X11.
 
+## Mouse settings (added in this fork)
+
+The viewer toolbar has a **Mouse** menu on computers (not on touch screens). Both settings are off by default.
+
+- **Game mouse:** for 3D games. The browser holds the pointer and the host receives relative movement, so the camera keeps turning past the screen edge. Esc frees the pointer and is also passed to the game; click the picture to continue. Browser shortcuts such as Ctrl+W still belong to the browser. Works on X11 and on Wayland through the RemoteDesktop portal; the wlroots path is untested.
+- **Reverse scrolling:** flips the wheel direction, remembered per computer in that browser.
+
+On KDE Plasma the portal inverts vertical scrolling; this fork corrects it, so the wheel moves the same way as on other desktops.
+
 ## Install
 
 - **Arch Linux / Omarchy (x86_64):**

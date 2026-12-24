@@ -9,7 +9,7 @@ export { canSwapCtrlCmd };
 const buttonBits = [1, 4, 2, 8, 16];
 const clamp = (n) => Math.max(0, Math.min(1, n));
 
-export function installInput({ stage, zoom, touchViewer, touchCursor, softKeyboard, send, cancelPending, mode, getHost, getSwapCtrlCmd, onBeforePaste, onRemoteClipboardAction, pasteTimeoutMs = 10000 }) {
+export function installInput({ stage, zoom, touchViewer, touchCursor, softKeyboard, send, cancelPending, mode, getHost, getSwapCtrlCmd, getReverseScroll, onGameMouseChange, onBeforePaste, onRemoteClipboardAction, pasteTimeoutMs = 10000 }) {
   const rawTransmit = send;
   let wireButtons = 0;
   let flushPendingTapRef = null;
@@ -343,6 +343,7 @@ export function installInput({ stage, zoom, touchViewer, touchCursor, softKeyboa
       clickCount: detail || lastClick.count || 1,
       modifiers: flags,
     };
+    if (game.locked) event.relative = true;
     if (direct) transmit(event);
     else send(event);
     renderCursor();
@@ -358,8 +359,88 @@ export function installInput({ stage, zoom, touchViewer, touchCursor, softKeyboa
     }
   }
 
+  // Game mouse: the browser holds the pointer (Pointer Lock) and only movement is sent, so a
+  // game camera can keep turning. armed = switched on; locked = the browser holds the pointer.
+  const game = { armed: false, locked: false, leaving: false, escapeAt: -Infinity };
+  const notifyGame = () => onGameMouseChange?.({ armed: game.armed, locked: game.locked });
+  async function lockPointer() {
+    if (typeof stage.requestPointerLock !== 'function') return false;
+    try {
+      await stage.requestPointerLock({ unadjustedMovement: true });
+      return true;
+    } catch (error) {
+      if (error?.name !== 'NotSupportedError') return false;
+    }
+    try {
+      await stage.requestPointerLock();
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  function unlockPointer() {
+    if (document.pointerLockElement !== stage) return;
+    game.leaving = true;
+    document.exitPointerLock();
+  }
+  async function setGameMouse(on) {
+    if (!on) {
+      game.armed = false;
+      unlockPointer();
+      notifyGame();
+      return true;
+    }
+    game.armed = true;
+    stage.focus({ preventScroll: true });
+    if (!(await lockPointer())) {
+      game.armed = false;
+      notifyGame();
+      return false;
+    }
+    notifyGame();
+    return game.armed;
+  }
+  document.addEventListener('pointerlockchange', () => {
+    const locked = document.pointerLockElement === stage;
+    if (locked === game.locked) return;
+    releaseAll();
+    game.locked = locked;
+    if (locked) {
+      game.leaving = false;
+      if (!game.armed) unlockPointer();
+    } else {
+      const byEscape = !game.leaving && document.hasFocus() && !document.hidden;
+      game.leaving = false;
+      // Browsers keep the Esc that frees the pointer to themselves; games expect it (pause menu).
+      if (byEscape) {
+        setTimeout(() => {
+          if (performance.now() - game.escapeAt > 300) keyTap('Escape');
+        }, 60);
+      }
+    }
+    notifyGame();
+  });
+  window.addEventListener('keydown', (event) => {
+    if (event.code === 'Escape') game.escapeAt = performance.now();
+  }, true);
+  // Ctrl+W and similar still belong to the browser, so ask before closing the page mid-game.
+  window.addEventListener('beforeunload', (event) => {
+    if (game.locked) event.preventDefault();
+  });
+
   stage.addEventListener('mousedown', (event) => {
+    if (game.armed && !game.locked && !isTouchGestureActive()) {
+      event.preventDefault();
+      stage.focus({ preventScroll: true });
+      lockPointer();
+      return;
+    }
     reconcileButtons(event);
+    if (game.locked) {
+      event.preventDefault();
+      if (buttonBits[event.button]) pointer('down', event.button, modifiers(event), event.detail);
+      return;
+    }
     if (event.button === 3 || event.button === 4) event.preventDefault();
     const p = pointAt(event.clientX, event.clientY);
     if (!p || !buttonBits[event.button]) return;
@@ -369,6 +450,15 @@ export function installInput({ stage, zoom, touchViewer, touchCursor, softKeyboa
     pointer('down', event.button, modifiers(event), event.detail);
   });
   window.addEventListener('mousemove', (event) => {
+    if (game.locked) {
+      reconcileButtons(event);
+      if (!event.movementX && !event.movementY) return;
+      const rel = { type: 'relmove', dx: event.movementX, dy: event.movementY, modifiers: modifiers(event) };
+      enqueue(() => {
+        if (transmit(rel) === false) unlockPointer(); // connection lost: give the pointer back
+      });
+      return;
+    }
     updateHudAvoidance(event.clientX, event.clientY);
     reconcileButtons(event);
     if (!state.buttons && !stage.contains(event.target)) return;
@@ -387,7 +477,7 @@ export function installInput({ stage, zoom, touchViewer, touchCursor, softKeyboa
       return;
     }
     event.preventDefault();
-    state.pos = pointAt(event.clientX, event.clientY, true) || state.pos;
+    if (!game.locked) state.pos = pointAt(event.clientX, event.clientY, true) || state.pos;
     pointer('up', event.button, modifiers(event), event.detail);
   });
   stage.addEventListener('auxclick', (event) => {
@@ -433,7 +523,7 @@ export function installInput({ stage, zoom, touchViewer, touchCursor, softKeyboa
     (event) => {
       if (event.defaultPrevented) return;
       if (event.ctrlKey) event.preventDefault();
-      const p = pointAt(event.clientX, event.clientY);
+      const p = game.locked ? {} : pointAt(event.clientX, event.clientY);
       if (!p) return;
       event.preventDefault();
       const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? stage.clientHeight : 1;
@@ -451,11 +541,12 @@ export function installInput({ stage, zoom, touchViewer, touchCursor, softKeyboa
         return;
       }
       if (pinch) endPinch();
+      const direction = getReverseScroll?.() ? -1 : 1;
       send({
         type: 'wheel',
         ...p,
-        dx: event.deltaX * unit,
-        dy: event.deltaY * unit,
+        dx: event.deltaX * unit * direction,
+        dy: event.deltaY * unit * direction,
         modifiers: modifiers(event),
       });
     },
@@ -712,6 +803,10 @@ export function installInput({ stage, zoom, touchViewer, touchCursor, softKeyboa
   });
   return {
     releaseAll,
+    setGameMouse,
+    get gameMouse() {
+      return game.armed;
+    },
     sendSas,
     openSoftKeyboard,
     closeSoftKeyboard,

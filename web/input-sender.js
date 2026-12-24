@@ -6,6 +6,8 @@ const BIN_KEY_DOWN = 0x05;
 const BIN_KEY_UP = 0x06;
 const BIN_TEXT = 0x07;
 const BIN_MAGNIFY = 0x08;
+const BIN_MOUSE_MOVE_REL = 0x09;
+const BIN_MOUSE_BUTTON_REL = 0x0a;
 
 const BIN_CURSOR_EMBEDDED = 0x10;
 const BIN_CURSOR_SHAPE = 0x11;
@@ -133,6 +135,8 @@ export function clearPendingWheel() {
 export function inputSender(channel, mouseChannel) {
   let pendingMove = null;
   let pendingWheel = null;
+  let pendingRel = null;
+  let relPaceTimer = 0;
   let pointerSeq = 0;
   let lastMoveTime = -Infinity;
   let lastDragMoveTime = -Infinity;
@@ -163,6 +167,7 @@ export function inputSender(channel, mouseChannel) {
   const JUMP_BYPASS_U16 = 1000;
   const SETTLE_JUMP_IDLE_MS = 35;
   const WHEEL_MIN_INTERVAL_MS = 8;
+  const REL_MAX_WAIT_MS = 8;
   const UNREL_SETTLE_NORMAL_MS = [22, 48, 100, 185];
   const UNREL_SETTLE_JUMP_MS = [4, 12, 28, 70, 160];
   const moveBuf = new ArrayBuffer(10);
@@ -388,6 +393,34 @@ export function inputSender(channel, mouseChannel) {
     pendingMove = null;
     sendMove(target, ev);
   }
+  // Every relative move counts, so these are summed rather than replaced and always sent reliably.
+  function flushRel(force = false) {
+    if (relPaceTimer && force) {
+      clearTimeout(relPaceTimer);
+      relPaceTimer = 0;
+    }
+    if (!pendingRel || channel.readyState !== 'open') return;
+    if (!force && (channel.bufferedAmount || 0) > 0) {
+      if (!relPaceTimer) {
+        relPaceTimer = setTimeout(() => {
+          relPaceTimer = 0;
+          flushRel(true);
+        }, REL_MAX_WAIT_MS);
+      }
+      return;
+    }
+    const { dx, dy, modifiers } = pendingRel;
+    pendingRel = null;
+    const view = new DataView(new ArrayBuffer(10));
+    view.setUint8(0, BIN_MOUSE_MOVE_REL);
+    view.setUint8(1, (modifiers || 0) & 0xff);
+    view.setFloat32(2, dx, true);
+    view.setFloat32(6, dy, true);
+    channel.send(view.buffer);
+    // The remote pointer is no longer where the last absolute move put it.
+    lastSentX = -1;
+    lastSentY = -1;
+  }
   function flushWheel(force = false) {
     if (!pendingWheel || channel.readyState !== 'open') return;
     if (!force && (channel.bufferedAmount || 0) > 0) return;
@@ -407,6 +440,7 @@ export function inputSender(channel, mouseChannel) {
       lastRelSendStart = 0;
     }
     if (channel.readyState === 'open') {
+      flushRel(true);
       flushWheel();
       flushMove();
       flushDeferredSettle();
@@ -465,6 +499,12 @@ export function inputSender(channel, mouseChannel) {
       clearMovePending();
     }
   }
+  // Relative input takes over from here: replaying an older absolute position would jerk the camera.
+  function forgetHover() {
+    flushOrClearMove();
+    unreliableSinceBarrier = false;
+    lastHoverEvent = null;
+  }
   function flushMoveReliable() {
     cancelSettle();
     if (pendingMove) {
@@ -482,6 +522,11 @@ export function inputSender(channel, mouseChannel) {
   }
   function cancelPending() {
     clearMovePending();
+    pendingRel = null;
+    if (relPaceTimer) {
+      clearTimeout(relPaceTimer);
+      relPaceTimer = 0;
+    }
     pendingWheel = null;
     if (wheelPaceTimer) {
       clearTimeout(wheelPaceTimer);
@@ -512,6 +557,26 @@ export function inputSender(channel, mouseChannel) {
       return true;
     }
     if (channel.readyState !== 'open') return false;
+    if (event.type === 'relmove') {
+      forgetHover();
+      flushWheel(true);
+      pendingRel = {
+        dx: (pendingRel?.dx || 0) + event.dx,
+        dy: (pendingRel?.dy || 0) + event.dy,
+        modifiers: event.modifiers,
+      };
+      flushRel();
+      return true;
+    }
+    flushRel(true);
+    if (event.type === 'pointer' && event.relative && (event.action === 'down' || event.action === 'up')) {
+      forgetHover();
+      flushWheel(true);
+      channel.send(new Uint8Array([
+        BIN_MOUSE_BUTTON_REL, (event.modifiers || 0) & 0xff, (event.button || 0) & 0xff, event.action === 'down' ? 1 : 0,
+      ]));
+      return true;
+    }
     if (event.type === 'wheel') {
       flushMoveReliable();
       if (

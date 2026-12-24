@@ -43,6 +43,8 @@ export function installPanels({
   getPrefs,
   getSwapCtrlCmd,
   setSwapCtrlCmd,
+  getReverseScroll,
+  setReverseScroll,
   getCurrent,
   save,
   streamMode,
@@ -508,6 +510,21 @@ export function installPanels({
     });
     syncDataSaverUi = streamPanel.syncDataSaverUi;
     disposeStream = streamPanel.dispose;
+  };
+
+  $('pointerButton').onclick = () => {
+    if (!openPanel(t('toolbar.mouse'), $('pointerButton'))) return;
+    const offOn = [['off', t('panel.off')], ['on', t('panel.on')]];
+    if (getHost()?.relativeMouse) {
+      segmentedField(content, t('mouse.game'), offOn, input.gameMouse ? 'on' : 'off', async (value) => {
+        const on = value === 'on';
+        closePanel();
+        if (!(await input.setGameMouse(on)) && on) showToast?.(t('mouse.gameFailed'), 5000);
+      });
+      content.append(el('p', t('mouse.gameDesc'), 'sub'));
+    }
+    segmentedField(content, t('mouse.reverseScroll'), offOn, getReverseScroll() ? 'on' : 'off',
+      (value) => setReverseScroll(value === 'on'));
   };
 
   return { closePanel, openDisplayPanel, refreshUpdate, setDataSaver };

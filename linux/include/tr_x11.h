@@ -37,6 +37,7 @@ tr_x11_input_t *tr_x11_input_create(const char *display_id);
 void tr_x11_input_destroy(tr_x11_input_t *in);
 void tr_x11_input_set_output(tr_x11_input_t *in, const char *display_id);
 void tr_x11_input_move(tr_x11_input_t *in, double norm_x, double norm_y);
+void tr_x11_input_move_rel(tr_x11_input_t *in, double dx, double dy);
 void tr_x11_input_button(tr_x11_input_t *in, uint32_t dom_button, bool down);
 void tr_x11_input_wheel(tr_x11_input_t *in, double dx, double dy);
 void tr_x11_input_magnify(tr_x11_input_t *in, bool active, double amount);

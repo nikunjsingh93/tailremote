@@ -510,6 +510,36 @@ void tr_input_mouse_move(tr_input_t *in, double norm_x, double norm_y) {
     pthread_mutex_unlock(&in->lock);
 }
 
+void tr_input_mouse_move_rel(tr_input_t *in, double dx, double dy) {
+    if (!in || !isfinite(dx) || !isfinite(dy)) {
+        return;
+    }
+    dx = fmin(fmax(dx, -10000.0), 10000.0);
+    dy = fmin(fmax(dy, -10000.0), 10000.0);
+    if (dx == 0.0 && dy == 0.0) {
+        return;
+    }
+
+    pthread_mutex_lock(&in->lock);
+#ifdef TAILREMOTE_HAS_X11
+    if (in->x11) {
+        tr_x11_input_move_rel(in->x11, dx, dy);
+        pthread_mutex_unlock(&in->lock);
+        return;
+    }
+#endif
+    tr_input_sync_events_locked(in, false, false);
+    if (in->vptr && in->display) {
+        zwlr_virtual_pointer_v1_motion(in->vptr, tr_input_now_ms(),
+                                       wl_fixed_from_double(dx), wl_fixed_from_double(dy));
+        zwlr_virtual_pointer_v1_frame(in->vptr);
+        wl_display_flush(in->display);
+    } else if (tr_input_portal_is_active(&in->portal)) {
+        tr_input_portal_mouse_move_rel(&in->portal, dx, dy);
+    }
+    pthread_mutex_unlock(&in->lock);
+}
+
 void tr_input_mouse_button(tr_input_t *in, uint32_t button_index, bool down) {
     if (!in || button_index > 4u) {
         return;

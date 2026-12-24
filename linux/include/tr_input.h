@@ -52,6 +52,8 @@ typedef enum {
 
 /* Mouse & keyboard injection over Wayland virtual pointer/keyboard protocols (zero-root). */
 void tr_input_mouse_move(tr_input_t *in, double norm_x, double norm_y);
+/* Relative motion in pixels, for games that turn the camera with the mouse. */
+void tr_input_mouse_move_rel(tr_input_t *in, double dx, double dy);
 void tr_input_mouse_button(tr_input_t *in, uint32_t button_index, bool down);
 void tr_input_mouse_wheel(tr_input_t *in, double dx, double dy);
 void tr_input_magnify(tr_input_t *in, tr_magnify_phase_t phase,

@@ -227,6 +227,22 @@ static void test_input(void) {
     n = events(e, 256);
     CHECK(n == 2 && e[0].detail == 5);
 
+    /* Relative motion: exact, keeps fractions, and buttons do not move the pointer. */
+    tr_x11_input_move(in, 0.5, 0.5);
+    ms(30);
+    q = xcb_query_pointer_reply(c, xcb_query_pointer(c, scr->root), NULL);
+    int px = q ? q->root_x : 0, py = q ? q->root_y : 0;
+    free(q);
+    tr_x11_input_move_rel(in, 37, -21);
+    for (int i = 0; i < 8; ++i) tr_x11_input_move_rel(in, 0.25, 0.5);
+    tr_x11_input_button(in, 0, true);
+    tr_x11_input_button(in, 0, false);
+    n = events(e, 256);
+    CHECK(n == 2 && e[0].detail == 1);
+    q = xcb_query_pointer_reply(c, xcb_query_pointer(c, scr->root), NULL);
+    CHECK(q && q->root_x == px + 39 && q->root_y == py - 17);
+    free(q);
+
     /* Ctrl reported only as a hint: pressed around the key and released again. */
     tr_x11_input_key(in, 46, true, TR_MOD_CTRL);
     tr_x11_input_key(in, 46, true, TR_MOD_CTRL);

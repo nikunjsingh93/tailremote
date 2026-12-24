@@ -94,6 +94,17 @@ function startViewer() {
     } catch {}
     input?.releaseAll?.();
   };
+  let reverseScroll = false;
+  try {
+    reverseScroll = localStorage.getItem('tailremote.reverseScroll') === '1';
+  } catch {}
+  const getReverseScroll = () => reverseScroll;
+  const setReverseScroll = (enabled) => {
+    reverseScroll = Boolean(enabled);
+    try {
+      localStorage.setItem('tailremote.reverseScroll', reverseScroll ? '1' : '0');
+    } catch {}
+  };
   const getCurrent = () => session?.current;
   const beginSelection = () => ++selectionGeneration;
   const getSelectionGeneration = () => selectionGeneration;
@@ -602,6 +613,17 @@ function startViewer() {
     mode: () => (prefs?.touch === 'direct' ? 'direct' : 'mouse'),
     getHost,
     getSwapCtrlCmd,
+    getReverseScroll,
+    onGameMouseChange: ({ armed, locked }) => {
+      $('pointerButton').setAttribute('aria-pressed', String(armed));
+      const current = getCurrent();
+      if (!current?.id || current.gameCursor === locked) return;
+      current.gameCursor = locked;
+      // Our own pointer is hidden while locked, so have the host draw the remote one (game menus).
+      api('/api/sessions/' + encodeURIComponent(current.id) + '/stream', 'POST', { showCursor: locked }).catch(() => {});
+      if (locked) transfer.showToast(t('mouse.gameOnToast'), 3000);
+      else if (armed) transfer.showToast(t('mouse.gamePausedToast'), 5000);
+    },
     send: (data) => getCurrent()?.sendInput(data) ?? false,
     cancelPending: () => getCurrent()?.sendInput.cancelPending?.(),
     onBeforePaste: transfer.syncClipboardBeforePaste,
@@ -623,6 +645,8 @@ function startViewer() {
     getPrefs,
     getSwapCtrlCmd,
     setSwapCtrlCmd,
+    getReverseScroll,
+    setReverseScroll,
     getCurrent,
     save,
     streamMode,

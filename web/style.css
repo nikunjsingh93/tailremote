@@ -626,6 +626,7 @@ body.view-mode {
   transform: rotate(0deg);
 }
 #toolbar #pinBarButton[aria-pressed='true'],
+#toolbar #pointerButton[aria-pressed='true'],
 #toolbar #mouseButton[aria-pressed='true'] {
   background: rgba(59, 130, 246, 0.28);
   color: #93c5fd;
@@ -1819,6 +1820,9 @@ dialog select:hover {
 [aria-pressed='true'] {
   background: var(--accent-soft);
   color: var(--accent-ink);
+}
+body.touch-mode .mouse-only {
+  display: none !important;
 }
 body:not(.touch-mode) .touch-only {
   display: none !important;

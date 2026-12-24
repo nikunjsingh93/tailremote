@@ -255,6 +255,14 @@ void tr_host_media_on_datachannel_message(tr_session_t *s, const uint8_t *data, 
         tr_input_mouse_button(in, button, op == 0x02);
         return;
     }
+    if (op == 0x09 && len == 10 && in) { /* relative motion ("Game mouse") */
+        tr_input_mouse_move_rel(in, (double)read_le_f32(data + 2), (double)read_le_f32(data + 6));
+        return;
+    }
+    if (op == 0x0A && len == 4 && in) { /* button at the current position, without moving */
+        tr_input_mouse_button(in, data[2], data[3] != 0);
+        return;
+    }
     if (op == 0x04 && len == 15 && in) {
         uint8_t flags = data[2];
         if (flags & 0x02) {

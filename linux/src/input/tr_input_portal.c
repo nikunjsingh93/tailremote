@@ -113,6 +113,13 @@ void tr_input_portal_mouse_move(tr_input_portal_t *p, double norm_x, double norm
     (void)p->ops->pointer_motion_abs(p->ctx, x, y);
 }
 
+void tr_input_portal_mouse_move_rel(tr_input_portal_t *p, double dx, double dy) {
+    if (!tr_input_portal_is_active(p) || !p->ops->pointer_motion) {
+        return;
+    }
+    (void)p->ops->pointer_motion(p->ctx, dx, dy);
+}
+
 void tr_input_portal_mouse_button(tr_input_portal_t *p, uint32_t button_index, bool down) {
     if (!tr_input_portal_is_active(p) || !p->ops->pointer_button || button_index > 4u) {
         return;
