@@ -52,7 +52,8 @@ Done on 2026-12-24:
 - Linux build and `ctest`, with the X11 backend and for KDE Wayland: 17 of 17 passed in both
 - Clipboard end to end on X11, over plain http with Chromium: short and long text, pictures, own pastes, no recent
   click. `test_datacontrol` passed in a virtual KWin session. On Android 13, copying with the phone's own Copy button is
-  noticed and read (5 of 5); sending it to a viewer, Ctrl+C, and pasting into the phone are not tried yet.
+  noticed and reaches the viewer's computer, as does Ctrl+C. Ctrl+V pastes into the phone. Tried with accents and
+  with more than 8 KB. The key presses were scripted.
 - On the Android 17 phone: tap, hold, swipe, two-finger scroll, pinch, rotation, typing, H.264 and HEVC, waking by
   tap, uploading a file and a folder, sharing through a lock, coming back after an update while locked. A touch
   showed in the browser after 77 ms (median of 20, Wi-Fi).
@@ -60,14 +61,14 @@ Done on 2026-12-24:
 - Start page: `python3 test_server.py` 8 of 8, found three Linux hosts by itself, list kept over a restart. Not yet
   tried with an Android host.
 
-Not tested: Android 8 to 16, the 32-bit build on a device, starting after a real reboot, clipboard on Android, and
+Not tested: Android 8 to 12 and 14 to 16, the 32-bit build on a device, starting after a real reboot, and
 the "Share the screen again?" notification.
 
 ## Next steps
 
 1. Try the app on older phones: Android 9, 10 and 13. Look first at the encoder settings
    (`make_format` in `tr_android_encoder.c` has fallbacks) and at the 32-bit build.
-2. Test starting after a reboot, the clipboard, and the notification after unlocking.
+2. Test starting after a reboot, copying on other Android versions, and the notification after unlocking.
 3. Sound on Android 10 and newer, with `AudioPlaybackCapture`. It needs the microphone permission. Encode with the
    in-tree `shared/TailOpus.c`.
 4. A proper release signing key, and a Gradle wrapper. Do the key early: changing it means reinstalling the app.
