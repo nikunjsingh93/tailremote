@@ -6,7 +6,7 @@
 
 # TailRemote
 
-> **Modified version:** this branch adds native **X11** support to the Linux host. See [X11 support](linux/README.md#x11-support-added-in-this-fork). The official project is [LewisOrton/tailremote](https://github.com/LewisOrton/tailremote).
+> **Modified version:** this branch adds native **X11** support to the Linux host. See [X11 support](linux/README.md#x11-support-added-in-this-fork). It also adds an **Android host**, to view and control a phone from a browser: see [android/README.md](android/README.md). The official project is [LewisOrton/tailremote](https://github.com/LewisOrton/tailremote).
 
 **The fastest remote desktop. 0.5 MB native host (macOS · Windows · Linux) over Tailscale & LAN.**
 

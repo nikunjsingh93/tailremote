@@ -9,6 +9,7 @@ import { installTransfer } from './transfer.js';
 import { installGamepads } from './gamepad.js';
 import { installMobileUI } from './mobile-ui.js';
 import { installPanels } from './panels.js';
+import { installPhoneHost } from './phone-host.js';
 import { installTouchControls } from './touch-controls.js';
 import { $, initOverlay } from './overlay.js';
 import { codecName, initSession } from './session.js';
@@ -136,6 +137,7 @@ function startViewer() {
   refreshKeyboardButton();
   const getCurrent = () => session?.current;
   const beginSelection = () => ++selectionGeneration;
+  let phoneHost;
   const getSelectionGeneration = () => selectionGeneration;
   const isSelectionCurrent = (generation) => generation === selectionGeneration;
 
@@ -382,7 +384,7 @@ function startViewer() {
       if (!host.screenRecording && host.platform === 'macos')
         throw new Error(t('conn.needScreenPerm'));
       if (!next) {
-        overlay.showConnection(t('conn.noDisplay'), true);
+        overlay.showConnection(phoneHost.noDisplay(), true);
         $('addVirtualButton').hidden = host.virtualDisplays === false;
         return;
       }
@@ -426,12 +428,16 @@ function startViewer() {
     const prevHdrActive = Boolean(prefs?.hdr && display?.hdr);
     display = next;
     syncCursorBaked();
+    phoneHost.stopWaiting();
+    phoneHost.refresh();
     let saved = {};
     try {
       const parsed = JSON.parse(localStorage.getItem(prefKey()) || '{}');
       if (parsed && typeof parsed === 'object') saved = parsed;
     } catch {}
     prefs = Object.fromEntries(Object.entries(DEFAULTS).map(([key, value]) => [key, saved[key] ?? value]));
+    // A finger on a phone's picture should act like a finger on the phone.
+    if (saved.touch === undefined && host.platform === 'android') prefs.touch = 'direct';
     if (saved.dataSaver === undefined) {
       const oldBitrate = String(saved.maxBitrate ?? '');
       prefs.dataSaver = oldBitrate === '1' || oldBitrate === '6' || (typeof saved.fps === 'number' && saved.fps <= 30);
@@ -525,7 +531,7 @@ function startViewer() {
             displaySwitcher?.refresh();
             prefs = null;
             session.setSuppressAutoReconnect(true);
-            overlay.showConnection(t('conn.noDisplay'), true);
+            overlay.showConnection(phoneHost.noDisplay(), true);
             $('addVirtualButton').hidden = status.virtualDisplays === false;
           }
         }
@@ -742,6 +748,18 @@ function startViewer() {
     restoreStageFocus,
   });
 
+  phoneHost = installPhoneHost({
+    toolbar,
+    video: $('screen'),
+    getHost,
+    input,
+    touchViewer,
+    showToast: (...args) => transfer.showToast(...args),
+    reload: () => {
+      if (!display) load();
+    },
+  });
+
   window.addEventListener('popstate', load);
   window.addEventListener('pagehide', () => {
     beginSelection();
@@ -756,6 +774,7 @@ function startViewer() {
       $('displayButton').title = t('toolbar.displayTitle');
     }
     displaySwitcher?.refresh();
+    phoneHost.refresh();
     refreshBadges();
     if (prefs) refreshSound();
     refreshPin();

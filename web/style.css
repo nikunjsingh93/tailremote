@@ -2167,3 +2167,80 @@ body.touch-mode #viewer:has(#mouseDock:not([hidden]):not(.dock-hidden)) #transfe
     transition-delay: 0s !important;
   }
 }
+
+/* Back, Home and Recents of an Android phone */
+.phoneNav.inToolbar {
+  display: flex;
+}
+.phoneNav.beside {
+  position: fixed;
+  z-index: 5;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  opacity: 0.55;
+  transition: opacity 0.15s;
+}
+.phoneNav.beside:hover,
+.phoneNav.beside:focus-within {
+  opacity: 1;
+}
+.phoneNav.beside button {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.12);
+}
+.phoneNav.beside button:hover {
+  background: rgba(255, 255, 255, 0.24);
+}
+/* On a touch screen: one group, moved by dragging it. */
+.phoneNav.floating {
+  position: fixed;
+  z-index: 2;
+  --edge-l: max(8px, env(safe-area-inset-left));
+  --edge-r: max(8px, env(safe-area-inset-right));
+  --edge-t: max(10px, env(safe-area-inset-top));
+  --edge-b: max(10px, env(safe-area-inset-bottom));
+  left: calc(var(--edge-l) + (100% - 42px - var(--edge-l) - var(--edge-r)) * var(--spot-x, 1));
+  top: calc(var(--edge-t) + (100% - 128px - var(--edge-t) - var(--edge-b)) * var(--spot-y, 0.62));
+  width: 42px;
+  height: 128px;
+  display: flex;
+  flex-direction: column;
+  border-radius: 21px;
+  overflow: hidden;
+  background: rgba(18, 18, 22, 0.4);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  transform: translate3d(0, var(--spot-shift, 0px), 0);
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.phoneNav.floating.dragging {
+  transition: none;
+}
+.phoneNav.floating button {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  color: rgba(244, 244, 245, 0.92);
+  background: none;
+}
+.phoneNav.floating button:active {
+  background: rgba(59, 130, 246, 0.36);
+}
+.phoneNav[hidden],
+.phoneNav.noRoom {
+  display: none;
+}

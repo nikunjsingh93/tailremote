@@ -22,6 +22,10 @@
 /* Long enough for a page reload not to flip the monitor back and forth. */
 #define TR_IDLE_MONITOR_RESTORE_MS    10000ULL
 
+#ifdef __ANDROID__
+const char *tr_android_device_type(void);
+static const char *detect_device_type(void) { return tr_android_device_type(); }
+#else
 static const char *detect_device_type(void) {
     DIR *dir = opendir("/sys/class/power_supply");
     if (!dir) return "desktop";
@@ -58,6 +62,7 @@ static const char *detect_device_type(void) {
     closedir(dir);
     return result;
 }
+#endif
 
 uint64_t tr_host_now_ms(void) {
     struct timespec ts;

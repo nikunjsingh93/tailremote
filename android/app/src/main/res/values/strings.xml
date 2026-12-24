@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">TailRemote</string>
+    <string name="control_description">Lets you tap, swipe and type on this phone from the browser you connected with TailRemote. It only acts while someone with your access code is connected, and does not collect anything.</string>
+</resources>

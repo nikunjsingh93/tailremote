@@ -13,6 +13,17 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#ifdef __ANDROID__
+bool tr_android_accessibility(void);
+#define TR_PLATFORM    "android"
+#define TR_CAN_CONTROL tr_android_accessibility()
+#define TR_HAS_MOUSE   false
+#else
+#define TR_PLATFORM    "linux"
+#define TR_CAN_CONTROL true
+#define TR_HAS_MOUSE   true
+#endif
+
 void tr_host_write_display_json(tr_jb_t *jb, const tr_display_t *d) {
     tr_jb_obj_begin(jb);
     tr_jb_kv_str(jb, "id", d->id);
@@ -75,12 +86,12 @@ static char *build_status_json(tr_host_t *host, const tailhttp_req_t *req, bool 
 
     pthread_mutex_lock(&host->mu);
     tr_jb_kv_str(&jb, "name", host->hostname);
-    tr_jb_kv_str(&jb, "platform", "linux");
+    tr_jb_kv_str(&jb, "platform", TR_PLATFORM);
     tr_jb_kv_str(&jb, "deviceType", host->device_type ? host->device_type : "desktop");
     tr_jb_kv_str(&jb, "language", "en");
     tr_jb_kv_str(&jb, "url", host->url);
     tr_jb_kv_bool(&jb, "screenRecording", disp_count > 0);
-    tr_jb_kv_bool(&jb, "accessibility", true);
+    tr_jb_kv_bool(&jb, "accessibility", TR_CAN_CONTROL);
 
     tr_jb_kv_arr_begin(&jb, "codecs");
     if (hevc) tr_jb_str(&jb, "H265");
@@ -106,7 +117,7 @@ static char *build_status_json(tr_host_t *host, const tailhttp_req_t *req, bool 
     tr_jb_kv_bool(&jb, "remoteUnlock", false);
     tr_jb_kv_bool(&jb, "displayModes", cap_modes);
     tr_jb_kv_bool(&jb, "virtualDisplays", cap_vdisp);
-    tr_jb_kv_bool(&jb, "relativeMouse", true);
+    tr_jb_kv_bool(&jb, "relativeMouse", TR_HAS_MOUSE);
     tr_jb_kv_bool(&jb, "gamepads", tr_gamepad_available());
     tr_jb_kv_bool(&jb, "monitorModes", monitor_modes);
     tr_jb_kv_bool(&jb, "virtualDisplayDriverInstalled", cap_vdisp);

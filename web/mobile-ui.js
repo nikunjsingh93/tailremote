@@ -12,13 +12,13 @@ function el(tag, text, css) {
 const KEYBOARD_SPOT = 'tailremote.keyboardButton';
 
 /* The spot is kept as a share of the free space, so it survives turning the phone. */
-function installKeyboardDrag(button, toolbar, enabled) {
+export function installFloatingDrag(button, toolbar, enabled, key = KEYBOARD_SPOT, start = { x: 1, y: 0 }) {
   const share = (n) => Math.max(0, Math.min(1, n));
-  let spot = { x: 1, y: 0 };
+  let spot = start;
   let drag = null;
   let draggedAt = -Infinity;
   try {
-    const saved = JSON.parse(localStorage.getItem(KEYBOARD_SPOT));
+    const saved = JSON.parse(localStorage.getItem(key));
     if (Number.isFinite(saved?.x) && Number.isFinite(saved?.y)) spot = { x: share(saved.x), y: share(saved.y) };
   } catch {}
 
@@ -89,7 +89,7 @@ function installKeyboardDrag(button, toolbar, enabled) {
     button.classList.remove('dragging');
     avoidToolbar();
     try {
-      localStorage.setItem(KEYBOARD_SPOT, JSON.stringify(spot));
+      localStorage.setItem(key, JSON.stringify(spot));
     } catch {}
   };
   // A quick drag would count as a scroll fling, and the browser drops the first tap after one.
@@ -580,7 +580,7 @@ export function installMobileUI({
     }
   };
   if (dockKeyboard) {
-    const drag = installKeyboardDrag(dockKeyboard, $('toolbar'), touchViewer);
+    const drag = installFloatingDrag(dockKeyboard, $('toolbar'), touchViewer);
     dockKeyboard.onclick = (e) => {
       e.stopPropagation();
       if (drag.justDragged()) return;

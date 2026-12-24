@@ -35,6 +35,9 @@ export function installTouchInput({
   releaseLatchedCodes,
   onBeforePaste,
   onRemoteClipboardAction,
+  touchHost,
+  changePinch,
+  endPinch,
 }) {
   const { latched } = state;
   const mouseDock = document.getElementById('mouseDock');
@@ -461,7 +464,24 @@ export function installTouchInput({
     }
   }
 
+  /* The host is itself a touch screen: the finger goes to it as it is, and so does a pinch. */
+  function sendFinger(action, p) {
+    const at = pointAt(p.x, p.y, action !== 'down');
+    if (!at && action === 'down') return false;
+    if (at) state.pos = at;
+    pointer('move', 0, 0);
+    if (action !== 'move') pointer(action, 0, 0);
+    return true;
+  }
+  function fingerDown(g) {
+    clearTimeout(holdTimer);
+    if (g.finger !== 'waiting') return;
+    g.finger = sendFinger('down', g.start) ? 'down' : 'outside';
+  }
+
   function endDrag() {
+    if (gesture?.finger === 'down') sendFinger('up', gesture.last);
+    if (gesture?.kind === 'remotePinch') endPinch();
     stopEdgeAutoPan();
     if (gesture?.drag) pointer('up', 0, modifiers());
     clearTimeout(holdTimer);
@@ -484,6 +504,13 @@ export function installTouchInput({
       const count = touches.length;
       if (!count) return;
       const p = center(touches);
+      if (touchHost() && mode() === 'direct' && count <= 2) {
+        clearPendingTap();
+        gesture = { count, last: p, start: p, span: count === 2 ? span(touches) : 0, finger: count === 1 ? 'waiting' : 'pair' };
+        // Wait a moment, so that the first finger of a pinch is not taken for a tap.
+        if (count === 1) holdTimer = setTimeout(fingerDown, 70, gesture);
+        return;
+      }
       const direct = mode() === 'direct' && !state.buttons;
       const now = performance.now();
       const zoomArm = Boolean(
@@ -570,6 +597,28 @@ export function installTouchInput({
       const dx = p.x - g.last.x,
         dy = p.y - g.last.y;
       const travel = Math.hypot(dx, dy);
+      if (g.finger === 'pair') {
+        const distance = span(touches);
+        if (!g.kind) {
+          if (Math.max(Math.abs(distance - g.span), Math.hypot(p.x - g.start.x, p.y - g.start.y)) < 10) return;
+          g.kind = Math.abs(distance - g.span) >= Math.hypot(p.x - g.start.x, p.y - g.start.y) * 0.7 ? 'remotePinch' : 'scroll';
+        }
+        const at = pointAt(p.x, p.y, true);
+        if (g.kind === 'remotePinch') changePinch(at, distance / Math.max(1, g.span) - 1);
+        else send({ type: 'wheel', ...at, dx: -dx, dy: -dy, modifiers: 0 });
+        g.span = distance;
+        g.last = p;
+        return;
+      }
+      if (g.finger) {
+        if (g.finger === 'waiting') {
+          if (Math.hypot(p.x - g.start.x, p.y - g.start.y) < 4) return;
+          fingerDown(g);
+        }
+        g.last = p;
+        if (g.finger === 'down') sendFinger('move', p);
+        return;
+      }
       if (g.count === 2) {
         const distance = span(touches);
         if (g.kind === 'pair') {
@@ -650,6 +699,12 @@ export function installTouchInput({
       stopEdgeAutoPan();
       clearTimeout(holdTimer);
       if (event.targetTouches.length) return;
+      if (gesture.finger) {
+        if (gesture.finger === 'waiting') fingerDown(gesture);
+        endDrag();
+        gesture = null;
+        return;
+      }
       if (gesture.drag) endDrag();
       else if (gesture.kind === 'oneHandZoom') {
         zoom.settle?.();
