@@ -436,6 +436,21 @@ export function monitorSizeChoices(listed, viewer, touch = false) {
   return { match: { width: match.width, height: match.height }, shaped };
 }
 
+const SHAPES = [
+  [5 / 4, '5:4'], [4 / 3, '4:3'], [3 / 2, '3:2'], [16 / 10, '16:10'], [16 / 9, '16:9'], [2, '18:9'],
+  [19.5 / 9, '19.5:9'], [20 / 9, '20:9'], [21 / 9, '21:9'], [2.389, '21:9'], [32 / 9, '32:9'],
+];
+
+/* The name people know a shape by: 1368 × 768 is sold as 16:9, 3440 × 1440 as 21:9. */
+export function aspectLabel(width, height) {
+  const ratio = width / height;
+  const off = ([value]) => Math.abs(Math.log(ratio / value));
+  const best = SHAPES.reduce((a, b) => (off(b) < off(a) ? b : a));
+  if (off(best) <= 0.0125) return best[1];
+  const near = Math.round(ratio * 9);
+  return (Math.abs(ratio * 9 - near) <= 0.1 ? near : (ratio * 9).toFixed(1)) + ':9';
+}
+
 /* Real monitors on Linux: any listed size, the viewer's own shape, and a way back. */
 export function monitorDisplayModes(content, display, onChange, touch) {
   const box = document.getElementById('displayMode').content.firstElementChild.cloneNode(true);
@@ -462,8 +477,8 @@ export function monitorDisplayModes(content, display, onChange, touch) {
   let choices = { match: null, shaped: [] };
 
   const option = (m) => {
-    const slow = m.refreshRate > 0 && m.refreshRate < 50 ? ' (' + m.refreshRate + ' Hz)' : '';
-    const o = new Option(size(m.width, m.height) + slow, m.width + 'x' + m.height);
+    const slow = m.refreshRate > 0 && m.refreshRate < 50 ? ', ' + m.refreshRate + ' Hz' : '';
+    const o = new Option(size(m.width, m.height) + ' (' + aspectLabel(m.width, m.height) + slow + ')', m.width + 'x' + m.height);
     Object.assign(o.dataset, { width: m.width, height: m.height });
     return o;
   };

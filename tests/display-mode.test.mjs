@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { monitorSizeChoices } from '../web/display-mode.js';
+import { aspectLabel, monitorSizeChoices } from '../web/display-mode.js';
 
 const m = (width, height, refreshRate = 60) => ({ width, height, refreshRate });
 const wide = { modes: [m(2560, 1600), m(2560, 1440), m(1920, 1200), m(1920, 1080), m(1280, 720), m(1024, 768)], custom: true, maxWidth: 3840, maxHeight: 2160 };
@@ -43,4 +43,14 @@ test('slow modes are not picked while smoother ones exist', () => {
 
 test('nothing is offered without a list', () => {
   assert.deepEqual(monitorSizeChoices(null, m(1920, 1080)), { match: null, shaped: [] });
+});
+
+test('shapes get their usual names', () => {
+  const names = {
+    '16:9': [[1920, 1080], [2560, 1440], [1368, 768], [1280, 720]], '16:10': [[1920, 1200], [2560, 1600], [1680, 1050]],
+    '21:9': [[3440, 1440], [2560, 1080], [1920, 804], [1720, 720]], '20:9': [[1600, 720], [2400, 1080]],
+    '4:3': [[1024, 768], [1400, 1050]], '5:4': [[1280, 1024]], '3:2': [[720, 480]], '17:9': [[4096, 2160]],
+    '8:9': [[1920, 2160]], '14:9': [[1400, 900]], '32:9': [[5120, 1440]],
+  };
+  for (const [name, list] of Object.entries(names)) for (const [w, h] of list) assert.equal(aspectLabel(w, h), name, w + 'x' + h);
 });
