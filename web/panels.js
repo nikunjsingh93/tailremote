@@ -2,6 +2,7 @@ import { api } from './api.js';
 import { displayModeControls, getDisplayModeVersion, resolveOfferMaxSize, sameOfferMaxSize, viewerMatchTarget, monitorDisplayModes, windowsDisplayModes } from './display-mode.js';
 import { localizeError, t } from './i18n.js';
 import { el, formatNetworkPath, renderStreamPanel, segmentedField } from './panel-stream.js';
+import { askTwice } from './touch-controls.js';
 
 export { formatNetworkPath };
 
@@ -566,6 +567,14 @@ export function installPanels({
 
   $('gamepadButton').onclick = () => {
     if (!openPanel(t('toolbar.gamepad'), $('gamepadButton'), 'gamepad')) return;
+    const stop = { timer: 0 };
+    panel.addEventListener('close', () => clearInterval(stop.timer), { once: true });
+    renderGamepad(stop);
+  };
+
+  function renderGamepad(stop) {
+    clearInterval(stop.timer);
+    content.replaceChildren();
     const host = getHost();
     const note = (text) => {
       const p = el('p', text, 'sub');
@@ -583,8 +592,7 @@ export function installPanels({
           found.textContent = names.length ? names.join(', ') : t('pad.none');
         };
         refresh();
-        const timer = setInterval(refresh, 1000);
-        panel.addEventListener('close', () => clearInterval(timer), { once: true });
+        stop.timer = setInterval(refresh, 1000);
       } else {
         note(t('pad.unsupported'));
       }
@@ -594,20 +602,89 @@ export function installPanels({
       [['off', t('panel.off')], ['pad', t('toolbar.gamepad')], ['keys', t('pad.keys')]], touchControls.mode,
       (value) => {
         touchControls.setMode(value);
-        edit.disabled = value === 'off';
+        renderGamepad(stop);
       });
+    if (touchControls.mode !== 'off') {
+      const row = el('label', null, 'field');
+      const select = el('select');
+      touchControls.names.forEach((name, i) => select.add(new Option(name, i)));
+      select.value = touchControls.current;
+      select.onchange = () => touchControls.use(Number(select.value));
+      row.append(el('span', t('pad.layout')), select);
+      content.append(row);
+      const actions = el('div', null, 'layoutActions');
+      const action = (text, run) => {
+        const b = el('button', text);
+        b.type = 'button';
+        b.onclick = run;
+        actions.append(b);
+        return b;
+      };
+      action(t('pad.edit'), () => {
+        closePanel();
+        touchControls.edit(true);
+      });
+      action(t('pad.new'), () => renderLayoutForm(stop, true)).disabled = touchControls.full;
+      action(t('pad.rename'), () => renderLayoutForm(stop, false));
+      const remove = action(t('ctl.delete'));
+      remove.disabled = touchControls.names.length < 2;
+      askTwice(remove, () => {
+        touchControls.remove();
+        renderGamepad(stop);
+      });
+      content.append(actions);
+    }
     segmentedField(content, t('pad.visibility'),
       [['faint', t('pad.faint')], ['normal', t('pad.normal')], ['strong', t('pad.strong')]], touchControls.look,
       (value) => touchControls.setLook(value));
-    const edit = el('button', t('pad.edit'), 'wide');
-    edit.type = 'button';
-    edit.disabled = touchControls.mode === 'off';
-    edit.onclick = () => {
-      closePanel();
-      touchControls.edit(true);
+  }
+
+  function renderLayoutForm(stop, isNew) {
+    clearInterval(stop.timer);
+    const current = touchControls.names[touchControls.current];
+    const form = el('form', null, 'layoutForm');
+    const field = (label, control) => {
+      const row = el('label', null, 'field');
+      row.append(el('span', label), control);
+      form.append(row);
     };
-    content.append(edit);
-  };
+    const name = el('input');
+    name.type = 'text';
+    name.maxLength = 30;
+    name.autocomplete = 'off';
+    name.enterKeyHint = 'done';
+    name.value = isNew ? '' : current;
+    name.placeholder = isNew ? t('layout.mine') : current;
+    field(t('pad.name'), name);
+    const from = el('select');
+    if (isNew) {
+      from.add(new Option(t('pad.copyOf', { name: current }), 'copy'));
+      for (const [id, title] of touchControls.presets) from.add(new Option(title, id));
+      field(t('pad.startFrom'), from);
+    }
+    const actions = el('div', null, 'layoutActions');
+    const cancel = el('button', t('conn.cancel'));
+    cancel.type = 'button';
+    cancel.onclick = () => renderGamepad(stop);
+    const ok = el('button', t(isNew ? 'pad.create' : 'pad.save'), 'primary');
+    ok.type = 'submit';
+    actions.append(cancel, ok);
+    form.append(actions);
+    form.onsubmit = (event) => {
+      event.preventDefault();
+      if (isNew) {
+        touchControls.create(name.value, from.value);
+        closePanel();
+        touchControls.edit(true);
+      } else {
+        touchControls.rename(name.value);
+        renderGamepad(stop);
+      }
+    };
+    content.replaceChildren(form);
+    name.focus();
+    if (!isNew) name.select();
+  }
 
   return { closePanel, openDisplayPanel, refreshUpdate, setDataSaver };
 }

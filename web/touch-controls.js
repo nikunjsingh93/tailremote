@@ -20,6 +20,7 @@ const numpad = [...'0123456789'].map((c) => ['key:Numpad' + c, 'Num ' + c]);
 const KEYS = [
   ['key:Space', 'Space'], ['key:Enter', 'Enter'], ['key:Escape', 'Esc'], ['key:Tab', 'Tab'],
   ['key:ShiftLeft', 'Shift'], ['key:ControlLeft', 'Ctrl'], ['key:AltLeft', 'Alt'], ['key:MetaLeft', 'Super'],
+  ['key:ShiftRight', 'R Shift'], ['key:ControlRight', 'R Ctrl'], ['key:AltRight', 'R Alt'],
   ['key:Backspace', '⌫'], ['key:Delete', 'Del'], ['key:Insert', 'Ins'], ['key:Home', 'Home'], ['key:End', 'End'],
   ['key:PageUp', 'PgUp'], ['key:PageDown', 'PgDn'],
   ['key:ArrowUp', '▲'], ['key:ArrowDown', '▼'], ['key:ArrowLeft', '◀'], ['key:ArrowRight', '▶'],
@@ -47,39 +48,105 @@ const directionNames = () => [
 ];
 
 const at = (type, act, ax, x, ay, y, more) => ({ type, act, ax, ay, x, y, s: 1, ...more });
-const DEFAULTS = {
-  pad: [
-    at('stick', 'left', 'l', 95, 'b', 92),
-    at('dpad', 'hat', 'l', 95, 'b', 220),
-    at('wide', 'pad:LB', 'l', 46, 'b', 304),
-    at('wide', 'pad:LT', 'l', 116, 'b', 304),
-    at('button', 'pad:L3', 'l', 178, 'b', 158, { s: 0.7 }),
-    at('button', 'pad:A', 'r', 92, 'b', 44),
-    at('button', 'pad:B', 'r', 44, 'b', 92),
-    at('button', 'pad:X', 'r', 140, 'b', 92),
-    at('button', 'pad:Y', 'r', 92, 'b', 140),
-    at('stick', 'right', 'r', 92, 'b', 226, { s: 0.88 }),
-    at('wide', 'pad:RB', 'r', 46, 'b', 304),
-    at('wide', 'pad:RT', 'r', 116, 'b', 304),
-    at('button', 'pad:R3', 'r', 174, 'b', 158, { s: 0.7 }),
-    at('button', 'pad:BACK', 'c', -46, 'b', 350, { s: 0.7 }),
-    at('button', 'pad:GUIDE', 'c', 0, 'b', 350, { s: 0.7 }),
-    at('button', 'pad:START', 'c', 46, 'b', 350, { s: 0.7 }),
-  ],
-  keys: [
-    at('stick', 'wasd', 'l', 95, 'b', 92),
-    at('wide', 'key:ShiftLeft', 'l', 46, 'b', 190),
-    at('wide', 'key:ControlLeft', 'l', 116, 'b', 190),
-    at('wide', 'key:Escape', 'l', 46, 'b', 240),
-    at('wide', 'key:Tab', 'l', 116, 'b', 240),
-    at('button', 'mouse:0', 'r', 46, 'b', 52, { s: 1.15 }),
-    at('button', 'mouse:2', 'r', 112, 'b', 44),
-    at('button', 'key:Space', 'r', 46, 'b', 116),
-    at('button', 'key:KeyE', 'r', 106, 'b', 104),
-    at('button', 'key:KeyR', 'r', 164, 'b', 72),
-    at('look', 'mouse', 'r', 98, 'b', 214),
-  ],
+/* Ready-made layouts. Each kind starts with all of its own, and a new layout can start from any. */
+const PRESETS = {
+  pad: {
+    full: [
+      at('stick', 'left', 'l', 95, 'b', 92),
+      at('dpad', 'hat', 'l', 95, 'b', 220),
+      at('wide', 'pad:LB', 'l', 46, 'b', 304),
+      at('wide', 'pad:LT', 'l', 116, 'b', 304),
+      at('button', 'pad:L3', 'l', 178, 'b', 158, { s: 0.7 }),
+      at('button', 'pad:A', 'r', 92, 'b', 44),
+      at('button', 'pad:B', 'r', 44, 'b', 92),
+      at('button', 'pad:X', 'r', 140, 'b', 92),
+      at('button', 'pad:Y', 'r', 92, 'b', 140),
+      at('stick', 'right', 'r', 92, 'b', 226, { s: 0.88 }),
+      at('wide', 'pad:RB', 'r', 46, 'b', 304),
+      at('wide', 'pad:RT', 'r', 116, 'b', 304),
+      at('button', 'pad:R3', 'r', 174, 'b', 158, { s: 0.7 }),
+      at('button', 'pad:BACK', 'c', -46, 'b', 350, { s: 0.7 }),
+      at('button', 'pad:GUIDE', 'c', 0, 'b', 350, { s: 0.7 }),
+      at('button', 'pad:START', 'c', 46, 'b', 350, { s: 0.7 }),
+    ],
+    classic: [
+      at('dpad', 'hat', 'l', 100, 'b', 120, { s: 1.25 }),
+      at('button', 'pad:A', 'r', 100, 'b', 56, { s: 1.1 }),
+      at('button', 'pad:B', 'r', 46, 'b', 110, { s: 1.1 }),
+      at('button', 'pad:X', 'r', 154, 'b', 110, { s: 1.1 }),
+      at('button', 'pad:Y', 'r', 100, 'b', 164, { s: 1.1 }),
+      at('wide', 'pad:LB', 'l', 60, 'b', 236, { s: 1.2 }),
+      at('wide', 'pad:RB', 'r', 60, 'b', 236, { s: 1.2 }),
+      at('wide', 'pad:BACK', 'c', -32, 'b', 26, { s: 0.8 }),
+      at('wide', 'pad:START', 'c', 32, 'b', 26, { s: 0.8 }),
+    ],
+    racing: [
+      at('stick', 'left', 'l', 100, 'b', 105, { s: 1.15 }),
+      at('wide', 'pad:RT', 'r', 60, 'b', 60, { s: 1.5 }),
+      at('wide', 'pad:LT', 'r', 160, 'b', 60, { s: 1.5 }),
+      at('button', 'pad:A', 'r', 44, 'b', 130),
+      at('button', 'pad:X', 'r', 100, 'b', 130),
+      at('button', 'pad:B', 'r', 156, 'b', 130),
+      at('button', 'pad:Y', 'r', 100, 'b', 188),
+      at('wide', 'pad:LB', 'l', 46, 'b', 240),
+      at('wide', 'pad:RB', 'r', 46, 'b', 240),
+      at('button', 'pad:BACK', 'c', -26, 'b', 240, { s: 0.7 }),
+      at('button', 'pad:START', 'c', 26, 'b', 240, { s: 0.7 }),
+    ],
+  },
+  keys: {
+    wasd: [
+      at('stick', 'wasd', 'l', 95, 'b', 92),
+      at('wide', 'key:ShiftLeft', 'l', 46, 'b', 190),
+      at('wide', 'key:ControlLeft', 'l', 116, 'b', 190),
+      at('wide', 'key:Escape', 'l', 46, 'b', 240),
+      at('wide', 'key:Tab', 'l', 116, 'b', 240),
+      at('button', 'mouse:0', 'r', 46, 'b', 52, { s: 1.15 }),
+      at('button', 'mouse:2', 'r', 112, 'b', 44),
+      at('button', 'key:Space', 'r', 46, 'b', 116),
+      at('button', 'key:KeyE', 'r', 106, 'b', 104),
+      at('button', 'key:KeyR', 'r', 164, 'b', 72),
+      at('look', 'mouse', 'r', 98, 'b', 214),
+    ],
+    arrows: [
+      at('dpad', 'arrows', 'l', 95, 'b', 100, { s: 1.15 }),
+      at('wide', 'key:Escape', 'l', 46, 'b', 200),
+      at('wide', 'key:Enter', 'l', 116, 'b', 200),
+      at('button', 'key:Space', 'r', 46, 'b', 56, { s: 1.15 }),
+      at('button', 'key:KeyX', 'r', 110, 'b', 52),
+      at('button', 'key:KeyZ', 'r', 168, 'b', 52),
+      at('button', 'key:KeyC', 'r', 46, 'b', 122),
+      at('wide', 'key:ShiftLeft', 'r', 114, 'b', 108),
+      at('wide', 'key:ControlLeft', 'r', 114, 'b', 152),
+    ],
+    // RetroArch's own keyboard defaults, placed like the buttons they stand for.
+    retroarch: [
+      at('dpad', 'arrows', 'l', 100, 'b', 120, { s: 1.25 }),
+      at('button', 'key:KeyZ', 'r', 100, 'b', 56, { s: 1.1 }),
+      at('button', 'key:KeyX', 'r', 46, 'b', 110, { s: 1.1 }),
+      at('button', 'key:KeyA', 'r', 154, 'b', 110, { s: 1.1 }),
+      at('button', 'key:KeyS', 'r', 100, 'b', 164, { s: 1.1 }),
+      at('wide', 'key:KeyQ', 'l', 60, 'b', 236, { s: 1.2 }),
+      at('wide', 'key:KeyW', 'r', 60, 'b', 236, { s: 1.2 }),
+      at('wide', 'key:ShiftRight', 'c', -32, 'b', 26, { s: 0.8 }),
+      at('wide', 'key:Enter', 'c', 32, 'b', 26, { s: 0.8 }),
+      at('wide', 'key:F1', 'c', 0, 'b', 236, { s: 0.8 }),
+    ],
+    driving: [
+      at('button', 'key:ArrowLeft', 'l', 56, 'b', 70, { s: 1.5 }),
+      at('button', 'key:ArrowRight', 'l', 144, 'b', 70, { s: 1.5 }),
+      at('button', 'key:ArrowUp', 'r', 56, 'b', 82, { s: 1.6 }),
+      at('button', 'key:ArrowDown', 'r', 146, 'b', 62, { s: 1.4 }),
+      at('button', 'key:Space', 'r', 50, 'b', 164),
+      at('wide', 'key:ShiftLeft', 'r', 130, 'b', 128),
+      at('button', 'key:KeyC', 'r', 114, 'b', 182),
+      at('wide', 'key:Escape', 'l', 46, 'b', 146),
+      at('button', 'key:KeyR', 'l', 116, 'b', 146),
+    ],
+  },
 };
+const MAX_LAYOUTS = 40;
+const MAX_NAME = 30;
 
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 
@@ -103,11 +170,64 @@ export function cleanLayout(list, fallback) {
   }).map((c) => ({ ...c, s: clamp(c.s, 0.5, 2.5) }));
 }
 
+const copyOf = (controls) => controls.map((c) => ({ ...c }));
+const presetControls = (kind, preset) => copyOf(PRESETS[kind][preset] || []);
+export const cleanName = (name) => (typeof name === 'string' ? name.replace(/\s+/g, ' ').trim().slice(0, MAX_NAME).trim() : '');
+
+/* The saved layouts of each kind, as { name, own, preset, controls }. A layout without a name shows
+ * the translated name of its preset, or "My layout" when own. Earlier versions kept a single list of
+ * controls per kind; if it was changed, it stays the chosen one. */
+export function loadLayouts(saved) {
+  const out = { pad: null, keys: null, current: {} };
+  for (const kind of ['pad', 'keys']) {
+    const list = Array.isArray(saved?.layouts?.[kind]) ? saved.layouts[kind] : [];
+    out[kind] = list.filter((l) => Array.isArray(l?.controls)).slice(0, MAX_LAYOUTS).map((l) => ({
+      name: cleanName(l.name),
+      own: Boolean(l.own),
+      preset: Object.hasOwn(PRESETS[kind], l.preset) ? l.preset : 'blank',
+      controls: cleanLayout(l.controls, []),
+    }));
+    if (!out[kind].length) {
+      out[kind] = Object.keys(PRESETS[kind]).map((preset) => ({ name: '', own: false, preset, controls: presetControls(kind, preset) }));
+      const [first] = out[kind];
+      const before = cleanLayout(saved?.[kind], first.controls);
+      if (JSON.stringify(before) !== JSON.stringify(first.controls)) {
+        out[kind].unshift({ name: '', own: true, preset: first.preset, controls: before });
+      }
+    }
+    const index = saved?.current?.[kind];
+    out.current[kind] = Number.isInteger(index) && index >= 0 && index < out[kind].length ? index : 0;
+  }
+  return out;
+}
+
+const nameOf = (l) => l.name || t(l.own ? 'layout.mine' : 'layout.' + l.preset);
+
 function el(tag, css, text) {
   const node = document.createElement(tag);
   if (css) node.className = css;
   if (text) node.textContent = text;
   return node;
+}
+
+/* For a button that throws work away: the first tap asks, the second within 3 seconds does it. */
+export function askTwice(button, run) {
+  const text = button.textContent;
+  let timer = 0;
+  button.onclick = () => {
+    if (timer) {
+      clearTimeout(timer);
+      timer = 0;
+      button.textContent = text;
+      run();
+      return;
+    }
+    button.textContent = t('ctl.sure');
+    timer = setTimeout(() => {
+      timer = 0;
+      button.textContent = text;
+    }, 3000);
+  };
 }
 
 export function installTouchControls({ touchViewer, layer, input, gamepads, getHost, keyBar }) {
@@ -118,7 +238,8 @@ export function installTouchControls({ touchViewer, layer, input, gamepads, getH
       return {};
     }
   })();
-  const layouts = { pad: cleanLayout(saved.pad, DEFAULTS.pad), keys: cleanLayout(saved.keys, DEFAULTS.keys) };
+  const layouts = loadLayouts(saved);
+  const chosen = () => layouts[mode][layouts.current[mode]];
   let mode = ['pad', 'keys'].includes(saved.mode) ? saved.mode : 'off';
   let look = ['faint', 'normal', 'strong'].includes(saved.look) ? saved.look : 'normal';
   let editing = false;
@@ -134,13 +255,15 @@ export function installTouchControls({ touchViewer, layer, input, gamepads, getH
 
   function save() {
     try {
-      localStorage.setItem(STORE, JSON.stringify({ mode, look, pad: layouts.pad, keys: layouts.keys }));
+      localStorage.setItem(STORE, JSON.stringify({
+        mode, look, current: layouts.current, layouts: { pad: layouts.pad, keys: layouts.keys },
+      }));
     } catch {}
   }
 
   const usesPad = () =>
     mode === 'pad' ||
-    (mode === 'keys' && layouts.keys.some((c) => c.act.startsWith('pad:') || ['left', 'right', 'hat'].includes(c.act)));
+    (mode === 'keys' && chosen().controls.some((c) => c.act.startsWith('pad:') || ['left', 'right', 'hat'].includes(c.act)));
 
   function sendPad() {
     if (!usesPad() || editing) {
@@ -426,7 +549,7 @@ export function installTouchControls({ touchViewer, layer, input, gamepads, getH
       return;
     }
     scale = clamp(Math.min(layer.clientWidth, layer.clientHeight) / 400, 0.6, 1.25);
-    for (const c of layouts[mode]) {
+    for (const c of chosen().controls) {
       const node = build(c);
       nodes.set(c, node);
       layer.append(node);
@@ -507,23 +630,28 @@ export function installTouchControls({ touchViewer, layer, input, gamepads, getH
       button('+', t('ctl.larger'), () => change({ s: clamp(c.s + 0.1, 0.5, 2.5) }));
       if (press) button(t('ctl.stay'), t('ctl.stay'), () => change({ stay: !c.stay })).setAttribute('aria-pressed', String(Boolean(c.stay)));
       button(t('ctl.delete'), t('ctl.delete'), () => {
-        layouts[mode] = layouts[mode].filter((other) => other !== c);
+        chosen().controls = chosen().controls.filter((other) => other !== c);
         selected = null;
         save();
         render();
         renderBar();
       }, 'danger');
     } else {
-      bar.append(el('span', 'tcHint', t('ctl.hint')));
-      button(t('ctl.reset'), t('ctl.reset'), () => {
-        layouts[mode] = DEFAULTS[mode].map((c) => ({ ...c }));
-        save();
-        render();
-      });
+      const hint = el('span', 'tcHint');
+      hint.append(el('b', '', nameOf(chosen())), ' ' + t('ctl.hint'));
+      bar.append(hint);
+      if (chosen().preset !== 'blank') {
+        askTwice(button(t('ctl.reset'), t('ctl.reset')), () => {
+          chosen().controls = presetControls(mode, chosen().preset);
+          save();
+          render();
+          renderBar();
+        });
+      }
     }
     button(t('ctl.add'), t('ctl.add'), () => {
       const c = at('button', mode === 'pad' ? 'pad:A' : 'key:Space', 'c', 0, 'b', layer.clientHeight / 2 / scale);
-      layouts[mode].push(c);
+      chosen().controls.push(c);
       selected = c;
       save();
       render();
@@ -560,6 +688,43 @@ export function installTouchControls({ touchViewer, layer, input, gamepads, getH
     needsHost: () => usesPad() && getHost()?.gamepads === false,
     get mode() {
       return mode;
+    },
+    /* The layouts of the kind on screen: all of these need a mode other than 'off'. */
+    get names() {
+      return layouts[mode].map(nameOf);
+    },
+    get current() {
+      return layouts.current[mode];
+    },
+    get full() {
+      return layouts[mode].length >= MAX_LAYOUTS;
+    },
+    get presets() {
+      return [...Object.keys(PRESETS[mode]), 'blank'].map((id) => [id, t('layout.' + id)]);
+    },
+    use(index) {
+      if (!layouts[mode][index]) return;
+      layouts.current[mode] = index;
+      save();
+      edit(false);
+    },
+    /* from: a preset, or 'copy' for the layout in use. */
+    create(name, from) {
+      if (this.full) return;
+      const source = chosen();
+      layouts[mode].push(from === 'copy'
+        ? { name: cleanName(name), own: true, preset: source.preset, controls: copyOf(source.controls) }
+        : { name: cleanName(name), own: true, preset: from, controls: presetControls(mode, from) });
+      this.use(layouts[mode].length - 1);
+    },
+    rename(name) {
+      chosen().name = cleanName(name);
+      save();
+    },
+    remove() {
+      if (layouts[mode].length < 2) return;
+      layouts[mode].splice(layouts.current[mode], 1);
+      this.use(Math.max(0, layouts.current[mode] - 1));
     },
     setMode(next) {
       letGo(true);

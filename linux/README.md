@@ -40,7 +40,7 @@ On KDE Plasma the portal inverts vertical scrolling; this fork corrects it, so t
 - The mouse at the bottom of the screen is off by default. Turn it on with **On-screen mouse** in the toolbar's Mouse menu, which also switches the pointer between **Trackpad** and **Direct tap**.
 - The keyboard button starts at the top right and can be dragged anywhere. The browser remembers the spot.
 - A toolbar button hides or shows the floating keyboard button.
-- **Gamepad > On screen** draws a gamepad, or **My keys**: buttons, D-pads, sticks and a look pad for any key, mouse button or gamepad control. **Edit layout** moves, resizes, adds, changes and deletes them. Each browser keeps its own layouts per computer.
+- **Gamepad > On screen** draws a gamepad, or **My keys**: buttons, D-pads, sticks and a look pad for any key, mouse button or gamepad control. **Edit layout** moves, resizes, adds, changes and deletes them. Keep as many named layouts as you have games: pick one under **Layout**, or start a **New** one from a ready-made layout (WASD + mouse, arrow keys, RetroArch, driving, full, classic or racing gamepad), a copy or an empty screen. Each browser keeps its own layouts per computer.
 
 ## Game controllers (added in this fork)
 

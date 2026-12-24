@@ -1931,7 +1931,10 @@ dialog select:hover {
   transform: translateX(-50%);
 }
 #viewer:has(#touchControls.editing) :is(#toolbar, #revealBar, #mouseDock) { visibility: hidden; }
-#panelContent button.wide { width: 100%; margin-top: 8px; min-height: 36px; }
+.layoutActions { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 6px; }
+.layoutActions button { flex: 1 1 auto; min-height: 36px; padding: 0 10px; font-size: 13px; white-space: nowrap; }
+.layoutActions button.primary { background: #2563eb; color: #fff; }
+.layoutForm input { width: 64%; min-width: 0; min-height: 34px; padding: 0 9px; border-radius: 8px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.06); color: var(--ink); font-size: 16px; user-select: text; -webkit-user-select: text; }
 body.touch-mode .mouse-only {
   display: none !important;
 }
