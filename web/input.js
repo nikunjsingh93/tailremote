@@ -632,15 +632,15 @@ export function installInput({ stage, zoom, touchViewer, touchCursor, softKeyboa
     if (clipAction === 'paste' && onBeforePaste) {
       const isNativePaste = isMacClient
         ? (event.metaKey && !event.ctrlKey && !event.shiftKey)
-        : (event.ctrlKey && !event.metaKey);
+        : (code === 'Insert' || (event.ctrlKey && !event.metaKey));
       held.add(code);
       clearPendingPaste();
       if (!isNativePaste) {
         event.preventDefault();
         paste(
-          () => emitKey('down', 'KeyV', mods, false),
+          () => emitKey('down', code, mods, false),
           undefined,
-          () => { held.delete('KeyV'); metaChordKeys.delete('KeyV'); },
+          () => { held.delete(code); metaChordKeys.delete(code); },
         );
         return;
       }
@@ -661,9 +661,9 @@ export function installInput({ stage, zoom, touchViewer, touchCursor, softKeyboa
         pasteCatcher.focus({ preventScroll: true });
       }
       paste(
-        () => emitKey('down', 'KeyV', mods, false),
+        () => emitKey('down', code, mods, false),
         payloadPromise,
-        () => { held.delete('KeyV'); metaChordKeys.delete('KeyV'); },
+        () => { held.delete(code); metaChordKeys.delete(code); },
       );
       return;
     }

@@ -26,6 +26,7 @@ export function canSwapCtrlCmd(hostPlatform, touchViewer = false) {
 }
 
 export function isClipboardShortcut(code, mods) {
+  if (code === 'Insert') return mods === 1 ? 'paste' : mods === 2 ? 'copy' : null;
   if (!((((mods & 8) && !(mods & 1)) || (mods & 2)) && !(mods & 4))) return null;
   if (code === 'KeyV') return 'paste';
   if (code === 'KeyC' || code === 'KeyX') return 'copy';

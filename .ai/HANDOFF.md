@@ -61,6 +61,10 @@ Done on 2026-12-24:
 - Start page: `python3 test_server.py` 8 of 8, found three Linux hosts by itself, list kept over a restart. Not yet
   tried with an Android host.
 
+Pasting: Ctrl+C on the page only counts as a copy once the host says that something was copied (in a terminal it stops a
+program). A host that cannot watch its clipboard, such as GNOME on Wayland, never says so: there, pasting later than 0.7 s
+after a copy on that computer brings the viewer's text. Pasting by mouse always uses the computer's own clipboard.
+
 Not tested: Android 8 to 12 and 14 to 16, the 32-bit build on a device, starting after a real reboot, and
 the "Share the screen again?" notification.
 

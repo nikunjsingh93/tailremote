@@ -8,6 +8,8 @@ export { extractClipboardData };
 const CLIPBOARD_POST_TIMEOUT_MS = 5000;
 const CLIPBOARD_GET_TIMEOUT_MS = 10000;
 const PASTE_UPLOAD_STALL_TIMEOUT_MS = 10000;
+// How long after Ctrl+C a computer may take to say that something was copied. A phone is slower.
+const REMOTE_COPY_WAIT_MS = 700;
 
 function linkAbort(parentSignal, timeoutMs = 0) {
   const controller = new AbortController();
@@ -34,6 +36,7 @@ function linkAbort(parentSignal, timeoutMs = 0) {
 export function installClipboard({
   getCurrent,
   getHostName,
+  getHost,
   showTransferToast,
   hideTransferToast,
   showClipboardSurface,
@@ -63,6 +66,7 @@ export function installClipboard({
   let lastSessionKey = null;
   let clipboardToastActive = false;
   let pasteHintShown = false;
+  let remoteAction = null;
 
   function clearActiveClipboardToast(restoreFocus = false) {
     if (!clipboardToastActive) return;
@@ -172,8 +176,17 @@ export function installClipboard({
     snapshotLocalForRemoteOwnership(++remoteClipboardVersion);
   }
 
+  function settleRemoteAction(copied) {
+    if (!remoteAction) return;
+    clearTimeout(remoteAction.timer);
+    remoteAction.resolve(copied);
+    remoteAction = null;
+  }
+
   function resetClipboardState(nextKey = null) {
     lastSessionKey = nextKey;
+    lastLocalSig = null;
+    settleRemoteAction(false);
     remoteClipboardVersion++;
     remoteOwnsClipboard = false;
     leftSinceRemoteOwnership = false;
@@ -330,6 +343,13 @@ export function installClipboard({
     return Boolean(commitRes?.pasted || commitRes?.dropped || commitRes?.pending);
   }
 
+  // Without clipboard access the page cannot see what was here when the other computer copied something,
+  // so the same text again may well be a new copy.
+  function alreadySent(local) {
+    if (local.kind !== 'files' && !navigator.clipboard) return false;
+    return lastLocalSig !== null && local.sig === lastLocalSig;
+  }
+
   async function syncClipboardBeforePaste(pastedPayload, { force = false, signal, keepAlive } = {}) {
     const sessKey = activeSessionKey();
     if (!sessKey || signal?.aborted) return false;
@@ -339,6 +359,10 @@ export function installClipboard({
       if (pastedPayload?.cancelled) return false;
     }
     await localSnapshot;
+    if (!force && remoteAction && await remoteAction.copied) {
+      await flushPendingClipboardWrite(sessKey);
+      return !signal?.aborted && activeSessionKey() === sessKey;
+    }
     if (signal?.aborted || activeSessionKey() !== sessKey) return false;
     if (!force && remoteOwnsClipboard && !leftSinceRemoteOwnership) {
       await flushPendingClipboardWrite(sessKey);
@@ -409,7 +433,7 @@ export function installClipboard({
     }
     if (local.kind === 'empty') return true;
     if (!force && remoteOwnsClipboard && !leftSinceRemoteOwnership) return true;
-    if (!force && lastLocalSig !== null && local.sig === lastLocalSig) return true;
+    if (!force && alreadySent(local)) return true;
 
     const runPost = async () => {
       if (signal?.aborted || activeSessionKey() !== sessKey) return false;
@@ -419,7 +443,7 @@ export function installClipboard({
       }
       if (signal?.aborted || activeSessionKey() !== sessKey) return false;
       if (!force && remoteOwnsClipboard && !leftSinceRemoteOwnership) return true;
-      if (!force && lastLocalSig !== null && local.sig === lastLocalSig) return true;
+      if (!force && alreadySent(local)) return true;
 
       const postVersion = ++remoteClipboardVersion;
       cancelPendingClipboardWrite();
@@ -660,6 +684,7 @@ export function installClipboard({
   async function handleRemoteMessage(msg) {
     const sessKey = activeSessionKey();
     if (!sessKey) return;
+    if (String(msg.type).startsWith('clipboard-')) settleRemoteAction(true);
     if (msg.type === 'clipboard-rich') {
       claimRemoteOwnership({ clearEchoes: true });
       return;
@@ -716,9 +741,16 @@ export function installClipboard({
     }
   }
 
+  // Ctrl+C often copies nothing: in a terminal it stops a program. So wait for the computer to say it did.
   function noteRemoteClipboardAction() {
     if (!activeSessionKey()) return;
-    claimRemoteOwnership();
+    settleRemoteAction(false);
+    const action = {};
+    action.copied = new Promise((resolve) => { action.resolve = resolve; });
+    action.timer = setTimeout(() => {
+      if (remoteAction === action) settleRemoteAction(false);
+    }, getHost?.()?.platform === 'android' ? 2 * REMOTE_COPY_WAIT_MS : REMOTE_COPY_WAIT_MS);
+    remoteAction = action;
   }
 
   return { activeSessionKey, resetSession, commitDroppedFiles, syncClipboardBeforePaste, noteRemoteClipboardAction, handleRemoteMessage };

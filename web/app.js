@@ -637,6 +637,7 @@ function startViewer() {
     getCurrent,
     getDisplay,
     getHostName: () => host?.name || 'host',
+    getHost,
     restoreStageFocus,
   });
   input = installInput({
