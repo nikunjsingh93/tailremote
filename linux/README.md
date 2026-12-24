@@ -35,6 +35,11 @@ The viewer toolbar has a **Mouse** menu on computers (not on touch screens). Bot
 
 On KDE Plasma the portal inverts vertical scrolling; this fork corrects it, so the wheel moves the same way as on other desktops.
 
+## Phones and tablets (changed in this fork)
+
+- The mouse at the bottom of the screen is off by default. Turn it on with **On-screen mouse** in the toolbar's Mouse menu, which also switches the pointer between **Trackpad** and **Direct tap**.
+- The keyboard button starts at the top right and can be dragged anywhere. The browser remembers the spot.
+
 ## Monitor resolution (added in this fork)
 
 The display menu can change the resolution of the real monitor, on X11 (RandR) and on KDE Plasma (`kscreen-doctor`). Nothing changes until you pick something.

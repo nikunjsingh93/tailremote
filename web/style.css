@@ -626,8 +626,7 @@ body.view-mode {
   transform: rotate(0deg);
 }
 #toolbar #pinBarButton[aria-pressed='true'],
-#toolbar #pointerButton[aria-pressed='true'],
-#toolbar #mouseButton[aria-pressed='true'] {
+#toolbar #pointerButton[aria-pressed='true'] {
   background: rgba(59, 130, 246, 0.28);
   color: #93c5fd;
 }
@@ -1160,8 +1159,12 @@ body.view-mode {
 #dockKeyboard {
   position: absolute;
   z-index: 2;
-  left: 50%;
-  bottom: calc(max(12px, env(safe-area-inset-bottom)) + 16px);
+  --edge-l: max(10px, env(safe-area-inset-left));
+  --edge-r: max(10px, env(safe-area-inset-right));
+  --edge-t: max(10px, env(safe-area-inset-top));
+  --edge-b: max(10px, env(safe-area-inset-bottom));
+  left: calc(var(--edge-l) + (100% - 46px - var(--edge-l) - var(--edge-r)) * var(--spot-x, 1));
+  top: calc(var(--edge-t) + (100% - 46px - var(--edge-t) - var(--edge-b)) * var(--spot-y, 0));
   width: 46px;
   height: 46px;
   padding: 0;
@@ -1180,7 +1183,7 @@ body.view-mode {
   user-select: none;
   -webkit-user-select: none;
   opacity: 1;
-  transform: translate3d(101px, 0, 0) scale(1);
+  transform: translate3d(0, var(--spot-shift, 0px), 0) scale(1);
   will-change: transform, opacity;
   transition:
     opacity 0.18s ease,
@@ -1188,16 +1191,14 @@ body.view-mode {
 }
 #dockKeyboard.dock-hidden {
   opacity: 0;
-  transform: translate3d(101px, 18px, 0) scale(0.86);
+  transform: translate3d(0, var(--spot-shift, 0px), 0) scale(0.86);
   pointer-events: none;
 }
-#viewer:has(#mouseDock.dragging) #dockKeyboard {
-  opacity: 0;
-  transform: translate3d(101px, 0, 0) scale(0.86);
-  pointer-events: none;
+#dockKeyboard.dragging {
+  transition: none;
 }
 #dockKeyboard:active {
-  transform: translate3d(101px, 0, 0) scale(0.94);
+  transform: translate3d(0, var(--spot-shift, 0px), 0) scale(0.94);
   background: rgba(59, 130, 246, 0.36);
   border-color: rgba(96, 165, 250, 0.65);
 }
@@ -1205,44 +1206,11 @@ body.view-mode {
   #mouseDock {
     --dock-scale: 1.12;
   }
-  #dockKeyboard {
-    transform: translate3d(112px, 0, 0) scale(1);
-  }
-  #dockKeyboard.dock-hidden {
-    transform: translate3d(112px, 18px, 0) scale(0.86);
-  }
-  #viewer:has(#mouseDock.dragging) #dockKeyboard {
-    transform: translate3d(112px, 0, 0) scale(0.86);
-  }
-  #dockKeyboard:active {
-    transform: translate3d(112px, 0, 0) scale(0.94);
-  }
 }
 @media (min-width: 430px) {
   #mouseDock {
     --dock-scale: 1.16;
   }
-  #dockKeyboard {
-    transform: translate3d(116px, 0, 0) scale(1);
-  }
-  #dockKeyboard.dock-hidden {
-    transform: translate3d(116px, 18px, 0) scale(0.86);
-  }
-  #viewer:has(#mouseDock.dragging) #dockKeyboard {
-    transform: translate3d(116px, 0, 0) scale(0.86);
-  }
-  #dockKeyboard:active {
-    transform: translate3d(116px, 0, 0) scale(0.94);
-  }
-}
-#dockKeyboard.dock-solo {
-  transform: translate3d(-23px, 0, 0) scale(1);
-}
-#dockKeyboard.dock-solo.dock-hidden {
-  transform: translate3d(-23px, 18px, 0) scale(0.86);
-}
-#dockKeyboard.dock-solo:active {
-  transform: translate3d(-23px, 0, 0) scale(0.94);
 }
 #dockKeyboard[hidden] {
   display: none;

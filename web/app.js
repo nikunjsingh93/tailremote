@@ -105,6 +105,18 @@ function startViewer() {
       localStorage.setItem('tailremote.reverseScroll', reverseScroll ? '1' : '0');
     } catch {}
   };
+  let mouseKeys = false;
+  try {
+    mouseKeys = localStorage.getItem('tailremote.mouseKeys') === '1';
+  } catch {}
+  const getMouseKeys = () => mouseKeys;
+  const setMouseKeys = (enabled) => {
+    mouseKeys = Boolean(enabled);
+    try {
+      localStorage.setItem('tailremote.mouseKeys', mouseKeys ? '1' : '0');
+    } catch {}
+    refreshTouchMode();
+  };
   const getCurrent = () => session?.current;
   const beginSelection = () => ++selectionGeneration;
   const getSelectionGeneration = () => selectionGeneration;
@@ -647,6 +659,9 @@ function startViewer() {
     setSwapCtrlCmd,
     getReverseScroll,
     setReverseScroll,
+    getMouseKeys,
+    setMouseKeys,
+    refreshTouchMode: () => refreshTouchMode(),
     getCurrent,
     save,
     streamMode,
@@ -688,7 +703,7 @@ function startViewer() {
     input,
     getHost,
     getPrefs,
-    save,
+    getMouseKeys,
     closePanel: panels.closePanel,
     restoreStageFocus,
   });

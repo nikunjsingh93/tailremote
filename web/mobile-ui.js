@@ -9,19 +9,117 @@ function el(tag, text, css) {
   return n;
 }
 
+const KEYBOARD_SPOT = 'tailremote.keyboardButton';
+
+/* The spot is kept as a share of the free space, so it survives turning the phone. */
+function installKeyboardDrag(button, toolbar, enabled) {
+  const share = (n) => Math.max(0, Math.min(1, n));
+  let spot = { x: 1, y: 0 };
+  let drag = null;
+  let draggedAt = -Infinity;
+  try {
+    const saved = JSON.parse(localStorage.getItem(KEYBOARD_SPOT));
+    if (Number.isFinite(saved?.x) && Number.isFinite(saved?.y)) spot = { x: share(saved.x), y: share(saved.y) };
+  } catch {}
+
+  function put(x, y) {
+    button.style.setProperty('--spot-x', x);
+    button.style.setProperty('--spot-y', y);
+    return { left: button.offsetLeft, top: button.offsetTop };
+  }
+
+  /* Step below the open toolbar instead of hiding behind it. */
+  function avoidToolbar() {
+    let shift = 0;
+    if (!drag && toolbar && !toolbar.classList.contains('collapsed')) {
+      const middle = toolbar.offsetLeft;
+      const half = toolbar.offsetWidth / 2 + 6;
+      const bottom = toolbar.offsetTop + toolbar.offsetHeight + 8;
+      const beside = button.offsetLeft + button.offsetWidth <= middle - half || button.offsetLeft >= middle + half;
+      if (!beside && button.offsetTop < bottom) shift = bottom - button.offsetTop;
+    }
+    button.style.setProperty('--spot-shift', shift + 'px');
+  }
+
+  function place() {
+    put(spot.x, spot.y);
+    avoidToolbar();
+  }
+
+  if (!enabled) return { justDragged: () => false };
+  place();
+  window.addEventListener('resize', place);
+  if (toolbar) new MutationObserver(avoidToolbar).observe(toolbar, { attributes: true, attributeFilter: ['class'] });
+  new MutationObserver(avoidToolbar).observe(button, { attributes: true, attributeFilter: ['hidden', 'class'] });
+
+  button.addEventListener('pointerdown', (e) => {
+    if (drag || e.button > 0) return;
+    draggedAt = -Infinity;
+    drag = { id: e.pointerId, startX: e.clientX, startY: e.clientY, moved: false };
+    try { button.setPointerCapture(e.pointerId); } catch {}
+  });
+  button.addEventListener('pointermove', (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const dx = e.clientX - drag.startX;
+    const dy = e.clientY - drag.startY;
+    if (!drag.moved) {
+      if (Math.hypot(dx, dy) < 10) return;
+      const shift = parseFloat(button.style.getPropertyValue('--spot-shift')) || 0;
+      drag.from = { left: button.offsetLeft, top: button.offsetTop + shift };
+      drag.min = put(0, 0);
+      drag.max = put(1, 1);
+      drag.moved = true;
+      button.classList.add('dragging');
+      avoidToolbar();
+    }
+    e.preventDefault();
+    const { from, min, max } = drag;
+    spot = {
+      x: share((from.left + dx - min.left) / Math.max(1, max.left - min.left)),
+      y: share((from.top + dy - min.top) / Math.max(1, max.top - min.top)),
+    };
+    put(spot.x, spot.y);
+  });
+  const drop = (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const { moved } = drag;
+    drag = null;
+    if (!moved) return;
+    draggedAt = performance.now();
+    button.classList.remove('dragging');
+    avoidToolbar();
+    try {
+      localStorage.setItem(KEYBOARD_SPOT, JSON.stringify(spot));
+    } catch {}
+  };
+  // A quick drag would count as a scroll fling, and the browser drops the first tap after one.
+  let fling = false;
+  button.addEventListener('touchstart', () => { fling = false; }, { passive: true });
+  button.addEventListener('touchmove', (e) => {
+    fling ||= Boolean(drag?.moved);
+    if (fling && e.cancelable) e.preventDefault();
+  }, { passive: false });
+  button.addEventListener('touchend', (e) => {
+    if (fling && e.cancelable) e.preventDefault();
+  }, { passive: false });
+  button.addEventListener('pointerup', drop);
+  button.addEventListener('pointercancel', drop);
+  button.addEventListener('lostpointercapture', drop);
+  return { justDragged: () => performance.now() - draggedAt < 400 };
+}
+
 export function installMobileUI({
   touchViewer,
   zoom,
   input,
   getHost,
   getPrefs,
-  save,
+  getMouseKeys,
   closePanel,
   restoreStageFocus,
 }) {
   const mouseDock = $('mouseDock');
   const dockKeyboard = $('dockKeyboard');
-  const mouseButton = $('mouseButton');
   const keyBar = $('keyBar');
   const softKeyboard = $('softKeyboard');
 
@@ -48,7 +146,8 @@ export function installMobileUI({
     }
     const prefs = getPrefs();
     if (!prefs) return;
-    const mouseOn = prefs.touch !== 'direct';
+    const trackpad = prefs.touch !== 'direct';
+    const mouseOn = trackpad && getMouseKeys();
     const kbOpen = !keyBar.hidden;
     if (draggingCount === 0) {
       mouseDock.style.transition = '';
@@ -57,29 +156,13 @@ export function installMobileUI({
     setDockHidden(mouseDock, !mouseOn || kbOpen);
     mouseDock.hidden = false;
     if (dockKeyboard) {
-      setClass(dockKeyboard, 'dock-solo', !mouseOn);
       setDockHidden(dockKeyboard, kbOpen);
       dockKeyboard.setAttribute('aria-pressed', String(kbOpen));
       dockKeyboard.hidden = false;
     }
-    mouseButton.setAttribute('aria-pressed', String(mouseOn));
-    if (mouseOn) input.showCursor();
+    if (trackpad) input.showCursor();
     else input.syncCursor();
   }
-
-  mouseButton.addEventListener('pointerdown', () => {
-    input.flushPendingTap?.();
-  });
-
-  mouseButton.onclick = () => {
-    input.flushPendingTap?.();
-    const prefs = getPrefs();
-    if (!prefs) return;
-    prefs.touch = prefs.touch === 'direct' ? 'mouse' : 'direct';
-    save();
-    refreshTouchMode();
-    restoreStageFocus?.(mouseButton);
-  };
 
   for (const btn of mouseDock.querySelectorAll('[data-mouse-btn]')) {
     const code = Number(btn.dataset.mouseBtn);
@@ -496,8 +579,10 @@ export function installMobileUI({
     }
   };
   if (dockKeyboard) {
+    const drag = installKeyboardDrag(dockKeyboard, $('toolbar'), touchViewer);
     dockKeyboard.onclick = (e) => {
       e.stopPropagation();
+      if (drag.justDragged()) return;
       toggleSoftKeyboard();
     };
   }

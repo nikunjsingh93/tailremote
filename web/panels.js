@@ -45,6 +45,9 @@ export function installPanels({
   setSwapCtrlCmd,
   getReverseScroll,
   setReverseScroll,
+  getMouseKeys,
+  setMouseKeys,
+  refreshTouchMode,
   getCurrent,
   save,
   streamMode,
@@ -530,6 +533,33 @@ export function installPanels({
     }
     segmentedField(content, t('mouse.reverseScroll'), offOn, getReverseScroll() ? 'on' : 'off',
       (value) => setReverseScroll(value === 'on'));
+  };
+
+  $('mouseButton').addEventListener('pointerdown', () => input.flushPendingTap?.());
+  $('mouseButton').onclick = () => {
+    input.flushPendingTap?.();
+    if (!openPanel(t('toolbar.mouse'), $('mouseButton'))) return;
+    const choose = (row, index) => row.querySelectorAll('button')[index].click();
+    const pointer = segmentedField(content, t('mouse.pointer'),
+      [['mouse', t('mouse.trackpad')], ['direct', t('mouse.direct')]],
+      getPrefs().touch === 'direct' ? 'direct' : 'mouse',
+      (value) => {
+        const prefs = getPrefs();
+        if (!prefs) return;
+        prefs.touch = value;
+        save();
+        // The on-screen buttons act on the trackpad pointer, so the two go together.
+        if (value === 'direct' && getMouseKeys()) choose(keys, 0);
+        refreshTouchMode();
+      });
+    const keys = segmentedField(content, t('mouse.buttons'),
+      [['off', t('panel.off')], ['on', t('panel.on')]],
+      getMouseKeys() && getPrefs().touch !== 'direct' ? 'on' : 'off',
+      (value) => {
+        setMouseKeys(value === 'on');
+        if (value === 'on' && getPrefs()?.touch === 'direct') choose(pointer, 0);
+      });
+    content.append(el('p', t('mouse.touchHelp'), 'sub'));
   };
 
   return { closePanel, openDisplayPanel, refreshUpdate, setDataSaver };

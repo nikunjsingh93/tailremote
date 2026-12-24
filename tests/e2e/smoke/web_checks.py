@@ -454,10 +454,13 @@ def run_direct_touch_pan_and_drag_check(
             lambda: cdp.evaluate("!document.getElementById('touchCursor').hidden", sid),
             "Timed out waiting for touchCursor before switching to Direct mode",
         )
-        cdp.evaluate("document.getElementById('mouseButton').click()", sid)
+        cdp.evaluate(
+            "document.getElementById('mouseButton').click(); document.querySelectorAll('#panel .segmented button')[1].click(); document.getElementById('mouseButton').click()",
+            sid,
+        )
         wait_until(
             lambda: cdp.evaluate(
-                "document.getElementById('mouseButton').getAttribute('aria-pressed') === 'false' && document.getElementById('touchCursor').hidden",
+                "!document.getElementById('panel').open && document.getElementById('touchCursor').hidden",
                 sid,
             ),
             "Timed out switching mobile viewer to Direct mode",
