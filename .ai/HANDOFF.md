@@ -10,7 +10,7 @@
 
 - The X11 and KDE Wayland hosts work and are in daily use.
 - The first Android version works on a Samsung phone with Android 17: picture, touch, typing, files, locking.
-- Release `android-v2.4.0-3` has the newest APK.
+- Release `android-v2.4.0-4` has the newest APK.
 
 ## Recently completed
 
