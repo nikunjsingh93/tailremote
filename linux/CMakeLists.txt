@@ -137,6 +137,7 @@ set(TR_LINUX_SOURCES
   src/util/tr_hypr.c
   src/tr_settings.c
   src/tr_outmode.c
+  src/tr_gamepad.c
   src/tr_tailscale.c
   src/transfer/tr_transfer.c
   src/transfer/tr_transfer_clipboard.c

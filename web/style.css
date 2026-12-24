@@ -626,6 +626,7 @@ body.view-mode {
   transform: rotate(0deg);
 }
 #toolbar #pinBarButton[aria-pressed='true'],
+#toolbar #keyboardButton[aria-pressed='true'],
 #toolbar #pointerButton[aria-pressed='true'] {
   background: rgba(59, 130, 246, 0.28);
   color: #93c5fd;
@@ -1789,6 +1790,148 @@ dialog select:hover {
   background: var(--accent-soft);
   color: var(--accent-ink);
 }
+.tc,
+#touchControls,
+.tcBar * {
+  box-sizing: border-box;
+}
+#touchControls {
+  position: absolute;
+  z-index: 1;
+  inset: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  --tc-line: rgba(255, 255, 255, 0.42);
+  --tc-fill: rgba(18, 18, 22, 0.3);
+  --tc-ink: rgba(255, 255, 255, 0.82);
+}
+#touchControls[data-look='faint'] {
+  --tc-line: rgba(255, 255, 255, 0.2);
+  --tc-fill: rgba(18, 18, 22, 0.12);
+  --tc-ink: rgba(255, 255, 255, 0.45);
+}
+#touchControls[data-look='strong'] {
+  --tc-line: rgba(255, 255, 255, 0.7);
+  --tc-fill: rgba(18, 18, 22, 0.6);
+  --tc-ink: #fff;
+}
+.tc {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  border: 1.5px solid var(--tc-line);
+  background: var(--tc-fill);
+  color: var(--tc-ink);
+  font-weight: 600;
+  line-height: 1;
+  text-align: center;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: default;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+}
+.tc-wide { border-radius: 12px; }
+.tc-look {
+  border-radius: 18px;
+  border-style: dashed;
+  background: transparent;
+  font-size: 12px !important;
+}
+.tcLabel { pointer-events: none; max-width: 94%; overflow: hidden; white-space: nowrap; }
+.tc-look .tcLabel { opacity: 0.6; }
+.tc-button .tcLabel { white-space: normal; font-size: 0.92em; }
+.tc.on { background: rgba(59, 130, 246, 0.5); border-color: rgba(147, 197, 253, 0.9); }
+.tc-stick.on, .tc-dpad.on, .tc-look.on { background: rgba(59, 130, 246, 0.14); }
+.tc.stay { border-style: double; border-width: 4px; }
+.tcKnob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 44%;
+  height: 44%;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: var(--tc-line);
+  pointer-events: none;
+}
+.tcArrow {
+  position: absolute;
+  width: 30%;
+  height: 30%;
+  background: var(--tc-ink);
+  opacity: 0.75;
+  clip-path: polygon(50% 20%, 88% 80%, 12% 80%);
+  pointer-events: none;
+}
+.tcArrow.up { left: 35%; top: 4%; }
+.tcArrow.down { left: 35%; bottom: 4%; rotate: 180deg; }
+.tcArrow.left { left: 4%; top: 35%; rotate: -90deg; }
+.tcArrow.right { right: 4%; top: 35%; rotate: 90deg; }
+.tcArrow.on { background: #93c5fd; opacity: 1; }
+[data-act='pad:A'] { color: #86efac; }
+[data-act='pad:B'] { color: #fca5a5; }
+[data-act='pad:X'] { color: #93c5fd; }
+[data-act='pad:Y'] { color: #fde047; }
+#touchControls.editing {
+  pointer-events: auto;
+  z-index: 5;
+  background: rgba(9, 9, 11, 0.45);
+  touch-action: none;
+}
+.editing .tc { border-style: dashed; border-width: 1.5px; }
+.editing .tc.selected { border-style: solid; border-color: #60a5fa; box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.4); z-index: 1; }
+.editing .tc-stick .tcLabel, .editing .tc-dpad .tcLabel { z-index: 1; font-size: 11px; white-space: normal; }
+.tcBar {
+  position: absolute;
+  z-index: 2;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  width: max-content;
+  max-width: calc(100% - 16px);
+  padding: 7px;
+  border-radius: 16px;
+  background: rgba(18, 18, 22, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #f4f4f5;
+  color-scheme: dark;
+  pointer-events: auto;
+}
+.tcBar[hidden] { display: none; }
+.tcBar button, .tcBar select {
+  min-height: 38px;
+  min-width: 40px;
+  padding: 0 11px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.08);
+  color: #f4f4f5;
+  font-size: 13.5px;
+  touch-action: manipulation;
+}
+.tcBar select { max-width: 128px; }
+.tcBar select option, .tcBar select optgroup { background: #18181b; color: #f4f4f5; }
+.tcBar button.primary { background: #2563eb; border-color: transparent; }
+.tcBar button.danger { color: #fca5a5; }
+.tcBar button[aria-pressed='true'] { background: rgba(59, 130, 246, 0.35); }
+.tcHint { padding: 0 6px; font-size: 13px; color: #d4d4d8; }
+#viewer:has(#touchControls:not([hidden])) #transferStack {
+  left: 50%;
+  right: auto;
+  align-items: center;
+  transform: translateX(-50%);
+}
+#viewer:has(#touchControls.editing) :is(#toolbar, #revealBar, #mouseDock) { visibility: hidden; }
+#panelContent button.wide { width: 100%; margin-top: 8px; min-height: 36px; }
 body.touch-mode .mouse-only {
   display: none !important;
 }
@@ -1800,6 +1943,9 @@ body:not(.touch-mode) .touch-only {
     gap: 2px;
     padding: 4px;
     max-width: calc(100% - 16px);
+    overflow-x: auto;
+    scrollbar-width: none;
+    touch-action: pan-x;
   }
   #toolbar button {
     height: 40px;

@@ -115,6 +115,7 @@ export function installMobileUI({
   getHost,
   getPrefs,
   getMouseKeys,
+  getKeyboardButton,
   closePanel,
   restoreStageFocus,
 }) {
@@ -156,7 +157,7 @@ export function installMobileUI({
     setDockHidden(mouseDock, !mouseOn || kbOpen);
     mouseDock.hidden = false;
     if (dockKeyboard) {
-      setDockHidden(dockKeyboard, kbOpen);
+      setDockHidden(dockKeyboard, kbOpen || !getKeyboardButton());
       dockKeyboard.setAttribute('aria-pressed', String(kbOpen));
       dockKeyboard.hidden = false;
     }

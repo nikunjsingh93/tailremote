@@ -31,6 +31,8 @@ function rowIconSvg(d) {
 }
 
 export function installPanels({
+  gamepads,
+  touchControls,
   panel,
   toolbar,
   zoom,
@@ -560,6 +562,51 @@ export function installPanels({
         if (value === 'on' && getPrefs()?.touch === 'direct') choose(pointer, 0);
       });
     content.append(el('p', t('mouse.touchHelp'), 'sub'));
+  };
+
+  $('gamepadButton').onclick = () => {
+    if (!openPanel(t('toolbar.gamepad'), $('gamepadButton'), 'gamepad')) return;
+    const host = getHost();
+    const note = (text) => {
+      const p = el('p', text, 'sub');
+      content.append(p);
+      return p;
+    };
+    const offOn = [['off', t('panel.off')], ['on', t('panel.on')]];
+    if (host?.gamepads !== undefined) {
+      if (host.gamepads === false) note(t('pad.hostBlocked'));
+      if (gamepads.supported) {
+        segmentedField(content, t('pad.controllers'), offOn, gamepads.enabled ? 'on' : 'off', (value) => gamepads.setEnabled(value === 'on'));
+        const found = note('');
+        const refresh = () => {
+          const names = gamepads.names();
+          found.textContent = names.length ? names.join(', ') : t('pad.none');
+        };
+        refresh();
+        const timer = setInterval(refresh, 1000);
+        panel.addEventListener('close', () => clearInterval(timer), { once: true });
+      } else {
+        note(t('pad.unsupported'));
+      }
+    }
+    if (!touchViewer) return;
+    segmentedField(content, t('pad.onScreen'),
+      [['off', t('panel.off')], ['pad', t('toolbar.gamepad')], ['keys', t('pad.keys')]], touchControls.mode,
+      (value) => {
+        touchControls.setMode(value);
+        edit.disabled = value === 'off';
+      });
+    segmentedField(content, t('pad.visibility'),
+      [['faint', t('pad.faint')], ['normal', t('pad.normal')], ['strong', t('pad.strong')]], touchControls.look,
+      (value) => touchControls.setLook(value));
+    const edit = el('button', t('pad.edit'), 'wide');
+    edit.type = 'button';
+    edit.disabled = touchControls.mode === 'off';
+    edit.onclick = () => {
+      closePanel();
+      touchControls.edit(true);
+    };
+    content.append(edit);
   };
 
   return { closePanel, openDisplayPanel, refreshUpdate, setDataSaver };

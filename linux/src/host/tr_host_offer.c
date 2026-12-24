@@ -339,6 +339,7 @@ void tr_host_handle_offer(tr_host_t *host, tailhttp_conn_t *conn, const tailhttp
     atomic_init(&s->frames_encoded, 0);
     atomic_init(&s->disconnected_ms, 0);
     s->input = tr_input_create_for_display(s->display_id);
+    s->gamepads = tr_gamepads_create(tr_host_media_on_rumble, s);
 
     s->rtc = tr_host_create_rtc(s);
     if (!s->rtc) {

@@ -189,6 +189,7 @@ static void on_rtc_disconnected(void *userdata) {
     if (in) {
         tr_input_release_all(in);
     }
+    tr_gamepads_release_all(s->gamepads);
     pthread_mutex_lock(&s->host->mu);
     tr_host_refresh_idle_inhibit_locked(s->host);
     pthread_mutex_unlock(&s->host->mu);
@@ -261,6 +262,21 @@ void tr_host_media_on_datachannel_message(tr_session_t *s, const uint8_t *data, 
     }
     if (op == 0x0A && len == 4 && in) { /* button at the current position, without moving */
         tr_input_mouse_button(in, data[2], data[3] != 0);
+        return;
+    }
+    if (op == 0x0B && len == 17) { /* a whole game controller */
+        const tr_gamepad_state_t pad = {
+            .connected = (data[2] & 0x01u) != 0,
+            .seq = read_le16(data + 3),
+            .buttons = read_le16(data + 5),
+            .lt = data[7],
+            .rt = data[8],
+            .lx = (int16_t)read_le16(data + 9),
+            .ly = (int16_t)read_le16(data + 11),
+            .rx = (int16_t)read_le16(data + 13),
+            .ry = (int16_t)read_le16(data + 15),
+        };
+        tr_gamepads_state(s->gamepads, data[1], &pad);
         return;
     }
     if (op == 0x04 && len == 15 && in) {
@@ -336,6 +352,15 @@ static void on_rtc_datachannel_message(void *userdata, const uint8_t *data, size
     tr_host_media_on_datachannel_message((tr_session_t *)userdata, data, len);
 }
 
+void tr_host_media_on_rumble(void *userdata, int slot, uint8_t strong, uint8_t weak,
+                             uint16_t duration_ms) {
+    tr_session_t *s = (tr_session_t *)userdata;
+    if (!s || !s->rtc || !atomic_load(&s->connected)) return;
+    const uint8_t msg[6] = {0x17u, (uint8_t)slot, strong, weak,
+                            (uint8_t)(duration_ms & 0xffu), (uint8_t)(duration_ms >> 8)};
+    tailrtc_send_datachannel_binary(s->rtc, msg, sizeof(msg));
+}
+
 tailrtc_t *tr_host_create_rtc(tr_session_t *s) {
     tailrtc_config_t rcfg;
     memset(&rcfg, 0, sizeof(rcfg));
@@ -385,10 +410,13 @@ void tr_host_teardown_session_resources(tr_session_t *s) {
         tr_capture_stop(cap);
         tr_capture_destroy(cap);
     }
+    tr_gamepads_close(s->gamepads); /* no more rumble on the connection that goes away next */
     if (s->rtc) {
         tailrtc_destroy(s->rtc);
         s->rtc = NULL;
     }
+    tr_gamepads_free(s->gamepads);
+    s->gamepads = NULL;
     if (s->input) {
         tr_input_destroy(s->input);
         s->input = NULL;

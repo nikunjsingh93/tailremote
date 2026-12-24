@@ -6,8 +6,10 @@ import { initLanguage, onLanguageChange, t } from './i18n.js';
 import { createZoom, createDesktopView } from './zoom.js';
 import { installInput } from './input.js';
 import { installTransfer } from './transfer.js';
+import { installGamepads } from './gamepad.js';
 import { installMobileUI } from './mobile-ui.js';
 import { installPanels } from './panels.js';
+import { installTouchControls } from './touch-controls.js';
 import { $, initOverlay } from './overlay.js';
 import { codecName, initSession } from './session.js';
 
@@ -117,6 +119,21 @@ function startViewer() {
     } catch {}
     refreshTouchMode();
   };
+  let keyboardButton = true;
+  try {
+    keyboardButton = localStorage.getItem('tailremote.keyboardButtonShown') !== '0';
+  } catch {}
+  const refreshKeyboardButton = () => $('keyboardButton').setAttribute('aria-pressed', String(keyboardButton));
+  $('keyboardButton').onclick = () => {
+    keyboardButton = !keyboardButton;
+    try {
+      localStorage.setItem('tailremote.keyboardButtonShown', keyboardButton ? '1' : '0');
+    } catch {}
+    refreshKeyboardButton();
+    refreshTouchMode();
+    restoreStageFocus($('keyboardButton'));
+  };
+  refreshKeyboardButton();
   const getCurrent = () => session?.current;
   const beginSelection = () => ++selectionGeneration;
   const getSelectionGeneration = () => selectionGeneration;
@@ -641,7 +658,23 @@ function startViewer() {
     onBeforePaste: transfer.syncClipboardBeforePaste,
     onRemoteClipboardAction: transfer.noteRemoteClipboardAction,
   });
+  const gamepads = installGamepads({
+    getCurrent,
+    getHost,
+    showToast: (msg, ms) => transfer.showToast(msg, ms),
+  });
+  session.onRumble = gamepads.onRumble;
+  const touchControls = installTouchControls({
+    touchViewer,
+    layer: $('touchControls'),
+    input,
+    gamepads,
+    getHost,
+    keyBar: $('keyBar'),
+  });
   panels = installPanels({
+    gamepads,
+    touchControls,
     panel,
     toolbar,
     zoom,
@@ -704,6 +737,7 @@ function startViewer() {
     getHost,
     getPrefs,
     getMouseKeys,
+    getKeyboardButton: () => keyboardButton,
     closePanel: panels.closePanel,
     restoreStageFocus,
   });

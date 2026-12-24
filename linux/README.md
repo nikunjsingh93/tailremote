@@ -39,6 +39,21 @@ On KDE Plasma the portal inverts vertical scrolling; this fork corrects it, so t
 
 - The mouse at the bottom of the screen is off by default. Turn it on with **On-screen mouse** in the toolbar's Mouse menu, which also switches the pointer between **Trackpad** and **Direct tap**.
 - The keyboard button starts at the top right and can be dragged anywhere. The browser remembers the spot.
+- A toolbar button hides or shows the floating keyboard button.
+- **Gamepad > On screen** draws a gamepad, or **My keys**: buttons, D-pads, sticks and a look pad for any key, mouse button or gamepad control. **Edit layout** moves, resizes, adds, changes and deletes them. Each browser keeps its own layouts per computer.
+
+## Game controllers (added in this fork)
+
+Connect a controller to the device you are viewing on, by USB or Bluetooth, and press a button. The host plugs in a virtual Xbox 360 controller, with rumble, for up to four controllers. It works on X11 and Wayland alike. Plain `http://` links are fine in Chrome; Firefox wants `https://`.
+
+The host needs write access to `/dev/uinput`. If the Gamepad menu says the computer does not allow virtual controllers, run this once on it. It is the rule Steam installs, and lets the person logged in at the computer create input devices:
+
+```sh
+echo 'KERNEL=="uinput", SUBSYSTEM=="misc", TAG+="uaccess", OPTIONS+="static_node=uinput"' | sudo tee /etc/udev/rules.d/60-tailremote-gamepad.rules
+sudo modprobe uinput && sudo udevadm control --reload && sudo udevadm trigger /dev/uinput
+```
+
+If a browser disappears in the middle of a push, the controller lets go after two seconds.
 
 ## Monitor resolution (added in this fork)
 

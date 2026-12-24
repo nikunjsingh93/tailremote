@@ -26,6 +26,9 @@ export function installInput({ stage, zoom, touchViewer, touchCursor, softKeyboa
     }
     return ok;
   }
+  let onReleaseAll = null;
+  let steering = false; // the pointer was last moved relatively, as games want it
+  const relHeld = new Set();
   let pendingInput = null;
   let inputGeneration = 0;
   let queuedMove = null;
@@ -317,6 +320,7 @@ export function installInput({ stage, zoom, touchViewer, touchCursor, softKeyboa
     return { x: clamp(x), y: clamp(y) };
   }
   function pointer(action, button, flags = 0, detail = 0, direct = false) {
+    if (action === 'move') steering = false;
     if (action === 'down') {
       const now = performance.now();
       const frame = zoom.frame;
@@ -783,6 +787,8 @@ export function installInput({ stage, zoom, touchViewer, touchCursor, softKeyboa
     state.buttons = 0;
     wireButtons = 0;
     cancelGesture();
+    relHeld.clear();
+    onReleaseAll?.();
   }
   function sendSas() {
     releaseAll();
@@ -866,6 +872,27 @@ export function installInput({ stage, zoom, touchViewer, touchCursor, softKeyboa
     },
     mouseButtonUp(button) {
       if (state.buttons & buttonBits[button]) pointer('up', button, modifiers());
+    },
+    /* For on-screen controls. A click after relative movement must not move the pointer. */
+    holdKey(code, down) {
+      flushPendingTap();
+      enqueue(() => emitKey(down ? 'down' : 'up', code, 0));
+    },
+    holdButton(button, down) {
+      flushPendingTap();
+      if (down ? steering : relHeld.has(button)) {
+        if (down) relHeld.add(button);
+        else relHeld.delete(button);
+        send({ type: 'pointer', relative: true, action: down ? 'down' : 'up', button, modifiers: modifiers() });
+      } else if (down) this.mouseButtonDown(button);
+      else this.mouseButtonUp(button);
+    },
+    moveRelative(dx, dy) {
+      steering = true;
+      send({ type: 'relmove', dx, dy, modifiers: modifiers() });
+    },
+    set onReleaseAll(fn) {
+      onReleaseAll = fn;
     },
     dragMouse(dx, dy) {
       if (!zoom.frame) return;

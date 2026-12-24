@@ -8,6 +8,7 @@
 #include "tr_capture.h"
 #include "tr_encoder.h"
 #include "tailhttp/tailhttp.h"
+#include "tr_gamepad.h"
 #include "tr_input.h"
 #include "tr_json.h"
 #include "tr_omarchy.h"
@@ -63,6 +64,7 @@ typedef struct tr_session {
     tr_encoder_t *enc;
     tr_audio_t *audio;
     tr_input_t *input;
+    tr_gamepads_t *gamepads;
 
     pthread_mutex_t media_mu;
     atomic_bool force_idr;
@@ -179,6 +181,8 @@ void tr_host_handle_peers(tr_host_t *host, tailhttp_conn_t *conn, const tailhttp
 
 /* tr_host_media.c */
 void tr_host_media_on_datachannel_open(tr_session_t *s, const char *label);
+void tr_host_media_on_rumble(void *userdata, int slot, uint8_t strong, uint8_t weak,
+                             uint16_t duration_ms);
 void tr_host_media_on_datachannel_message(tr_session_t *s, const uint8_t *data, size_t len);
 tailrtc_t *tr_host_create_rtc(tr_session_t *s);
 tr_capture_t *tr_host_create_capture(tr_session_t *s);

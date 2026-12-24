@@ -129,6 +129,20 @@ void tr_input_key(tr_input_t *in, const char *dom_code, bool down, uint8_t mods)
     g_rec.key_mods = mods;
 }
 
+static int g_pad_calls;
+static int g_pad_slot;
+static tr_gamepad_state_t g_pad;
+
+void tr_gamepads_state(tr_gamepads_t *g, int slot, const tr_gamepad_state_t *state) {
+    (void)g;
+    g_pad_calls++;
+    g_pad_slot = slot;
+    g_pad = *state;
+}
+void tr_gamepads_release_all(tr_gamepads_t *g) { (void)g; }
+void tr_gamepads_close(tr_gamepads_t *g) { (void)g; }
+void tr_gamepads_free(tr_gamepads_t *g) { (void)g; }
+
 void tr_input_text(tr_input_t *in, const char *utf8_text) {
     (void)in;
     g_rec.text_calls++;
@@ -287,6 +301,22 @@ int main(void) {
     tr_host_media_on_datachannel_message(&s, rel_button, sizeof(rel_button));
     CHECK(g_rec.mouse_button_calls == 1 && g_rec.mouse_button == 2u && g_rec.mouse_down);
     CHECK(g_rec.mouse_move_calls == 0);
+
+    /* The same bytes are checked in tests/gamepad.test.mjs. */
+    const uint8_t pad[17] = {0x0Bu, 2u,    1u,    0x34u, 0x12u, 0x01u, 0x44u, 128u, 255u,
+                             0xFFu, 0x7Fu, 0x01u, 0x80u, 0x00u, 0x40u, 0x00u, 0x00u};
+    tr_host_media_on_datachannel_message(&s, pad, sizeof(pad));
+    CHECK(g_pad_calls == 1 && g_pad_slot == 2 && g_pad.connected && g_pad.seq == 0x1234);
+    CHECK(g_pad.buttons == (TR_PAD_A | TR_PAD_UP | TR_PAD_GUIDE) && g_pad.lt == 128 && g_pad.rt == 255);
+    CHECK(g_pad.lx == 32767 && g_pad.ly == -32767 && g_pad.rx == 16384 && g_pad.ry == 0);
+    tr_host_media_on_datachannel_message(&s, pad, sizeof(pad) - 1u);
+    CHECK(g_pad_calls == 1);
+    reset_rec();
+    atomic_store(&s.connected, true);
+    tr_host_media_on_rumble(&s, 1, 200, 10, 0x0102);
+    CHECK(g_rec.binary_calls == 1 && g_rec.binary_len == 6);
+    CHECK(memcmp(g_rec.binary_buf, "\x17\x01\xc8\x0a\x02\x01", 6) == 0);
+    atomic_store(&s.connected, false);
 
     reset_rec();
     const char *legacy_json[] = {

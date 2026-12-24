@@ -113,6 +113,7 @@ export function initSession({
   const stage = $('stage');
   const panel = $('panel');
   let current = null;
+  let onRumble = null;
   let lastIceState = 'none';
   let lastConnState = 'none';
   let lastRtcStats = null;
@@ -343,6 +344,10 @@ export function initSession({
           if (!msg || current !== session) return;
           if (msg.type === 'host-update-state') {
             ov()?.receiveHostUpdate(msg.update);
+            return;
+          }
+          if (msg.type === 'gamepad-rumble') {
+            onRumble?.(msg);
             return;
           }
           if (msg.type === 'sas-result') {
@@ -763,6 +768,7 @@ export function initSession({
 
   return {
     get current() { return current; },
+    set onRumble(fn) { onRumble = fn; },
     getConnStates: () => ({ ice: lastIceState, conn: lastConnState }),
     getRtcStats: () => lastRtcStats,
     snapshotRtcStats,

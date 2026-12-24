@@ -16,6 +16,7 @@ const BIN_CLIPBOARD_FILE = 0x13;
 const BIN_SAS_RESULT = 0x14;
 const BIN_CLIPBOARD_RICH = 0x15;
 const BIN_HOST_UPDATE = 0x16;
+const BIN_GAMEPAD_RUMBLE = 0x17;
 
 const HOST_UPDATE_STATES = ['idle', 'checking', 'available', 'downloading', 'verifying', 'installing', 'error'];
 const utf8Encoder = new TextEncoder();
@@ -80,6 +81,10 @@ export function decodeHostMessage(data) {
   if (op === BIN_SAS_RESULT) {
     if (len < 2) return null;
     return { type: 'sas-result', ok: bytes[1] !== 0 };
+  }
+  if (op === BIN_GAMEPAD_RUMBLE) {
+    if (len < 6) return null;
+    return { type: 'gamepad-rumble', slot: bytes[1], strong: bytes[2], weak: bytes[3], ms: view.getUint16(4, true) };
   }
   if (op === BIN_CLIPBOARD_RICH) {
     return { type: 'clipboard-rich' };
@@ -536,6 +541,13 @@ export function inputSender(channel, mouseChannel) {
   }
   const sender = (event) => {
     if (channel.readyState === 'open') activeSender = sender;
+    if (event.type === 'gamepad') {
+      const quick = !event.reliable && mouseChannel?.readyState === 'open';
+      const target = quick ? mouseChannel : channel;
+      if (target.readyState !== 'open' || (quick && (target.bufferedAmount || 0) > 0)) return false;
+      target.send(event.bytes);
+      return true;
+    }
     if (event.type === 'pointer' && event.action === 'move') {
       const target = moveChannel(event);
       if (target.readyState !== 'open') return false;
