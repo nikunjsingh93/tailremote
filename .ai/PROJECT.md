@@ -57,6 +57,12 @@ browser's `localStorage`, per host and display.
 it. Changes right after a viewer's own paste are ignored. Viewer to host: the page posts its clipboard before Ctrl+V.
 On `http://` pages browsers offer no clipboard API, so the page answers a `copy` event (`copyTextQuietly`).
 
+**Video encoder** (Linux, `linux/src/encoder/`): NVENC, then VA-API, then the processor (H.264 only). What the card can
+do (`tr_encoder_supports_hevc`, in `/api/status`) is remembered, as looking wakes a sleeping laptop GPU. Whether HEVC
+can start now (`tr_encoder_hevc_ready`) is asked for each new viewer that wants it, before the codec is agreed on. If it
+fails after that, `tr_encoder_create` returns an H.264 encoder, the host sends `display-configuration-changed`, the
+viewer connects again, and HEVC is not tried for 60 seconds.
+
 **Android** picture path: MediaProjection > virtual display > SurfaceTexture > one OpenGL thread > each
 viewer's MediaCodec encoder. The last picture stays in the texture and is sent again every 250 ms on a still
 screen, which answers key-frame requests and lets the picture sharpen. With no viewers, the virtual display has
@@ -128,6 +134,8 @@ Linux:
 
 - KDE's portal inverts vertical scrolling. The fork corrects it in
   `linux/src/capture/tr_portal_dbus_input.c`; do not "fix" it a second time in the page.
+- A program that fills the NVIDIA card's memory, such as a local AI model, stops NVENC from starting: the log says
+  `[nvenc] cuCtxCreate failed`. The host then uses H.264 on another chip. Some free Intel drivers have no HEVC encoder.
 - Virtual controllers need access to `/dev/uinput`. The rule is in `linux/README.md`.
 - Sound on X11, the wlroots path of Game mouse, and resolution switching with several monitors are untested.
 - `linux/README.md` still has upstream's line that X11 is not supported. It does not apply to this fork.

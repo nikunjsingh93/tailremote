@@ -5,10 +5,13 @@
 #include "tr_encoder.h"
 
 #include <stdatomic.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #define TR_ENCODER_SHM_FAIL_THRESHOLD 3u
+#define TR_ENCODER_HEVC_PAUSE_SEC 60
 
 /* NVENC backend entrypoints (tr_encoder_nvenc.c) */
 extern void *tr_nvenc_create(const tr_encoder_cfg_t *cfg, tr_packet_cb on_pkt, void *userdata);
@@ -17,6 +20,7 @@ extern int tr_nvenc_set_bitrate(void *ctx, uint32_t bitrate_bps);
 extern const char *tr_nvenc_backend_name(const void *ctx);
 extern void tr_nvenc_destroy(void *ctx);
 extern bool tr_nvenc_supports_hevc(void);
+extern bool tr_nvenc_hevc_ready(void);
 extern bool tr_nvenc_probe(bool *has_h264, bool *has_hevc);
 
 #ifdef TAILREMOTE_HAS_VAAPI
@@ -46,6 +50,7 @@ typedef struct tr_encoder_ops {
     const char *(*backend_name)(const void *ctx);
     void (*destroy)(void *ctx);
     bool (*supports_hevc)(void);
+    bool (*hevc_ready)(void); /* NULL: the same as supports_hevc */
 } tr_encoder_ops_t;
 
 static const tr_encoder_ops_t k_nvenc_ops = {
@@ -55,6 +60,7 @@ static const tr_encoder_ops_t k_nvenc_ops = {
     .backend_name  = tr_nvenc_backend_name,
     .destroy       = tr_nvenc_destroy,
     .supports_hevc = tr_nvenc_supports_hevc,
+    .hevc_ready    = tr_nvenc_hevc_ready,
 };
 
 #ifdef TAILREMOTE_HAS_VAAPI
@@ -86,6 +92,14 @@ static const tr_encoder_ops_t *const k_backends[] = {
 };
 
 static atomic_bool g_hevc_runtime_disabled = false;
+/* Until then new viewers get H.264, because HEVC has just failed to start. */
+static atomic_llong g_hevc_paused_until = 0;
+
+static long long monotonic_sec(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (long long)ts.tv_sec;
+}
 
 struct tr_encoder {
     const tr_encoder_ops_t *ops;
@@ -136,12 +150,8 @@ static bool try_fallback_backend(tr_encoder_t *enc) {
     return false;
 }
 
-tr_encoder_t *tr_encoder_create(const tr_encoder_cfg_t *cfg,
-                                tr_packet_cb on_pkt, void *userdata) {
-    if (!cfg || !on_pkt) {
-        return NULL;
-    }
-
+static tr_encoder_t *create_with_first_backend(const tr_encoder_cfg_t *cfg,
+                                               tr_packet_cb on_pkt, void *userdata) {
     size_t count = sizeof(k_backends) / sizeof(k_backends[0]);
     for (size_t i = 0; i < count; i++) {
         void *impl = k_backends[i]->create(cfg, on_pkt, userdata);
@@ -161,6 +171,29 @@ tr_encoder_t *tr_encoder_create(const tr_encoder_cfg_t *cfg,
         }
     }
     return NULL;
+}
+
+tr_encoder_t *tr_encoder_create(const tr_encoder_cfg_t *cfg,
+                                tr_packet_cb on_pkt, void *userdata) {
+    if (!cfg || !on_pkt) {
+        return NULL;
+    }
+
+    tr_encoder_t *enc = create_with_first_backend(cfg, on_pkt, userdata);
+    if (enc || cfg->codec != TR_CODEC_HEVC) {
+        return enc;
+    }
+
+    /* The only HEVC encoder may be on a card whose memory another program has filled. The caller sees the
+     * other codec with tr_encoder_codec() and has the viewer connect again. */
+    tr_encoder_cfg_t h264_cfg = *cfg;
+    h264_cfg.codec = TR_CODEC_H264;
+    enc = create_with_first_backend(&h264_cfg, on_pkt, userdata);
+    if (enc) {
+        atomic_store(&g_hevc_paused_until, monotonic_sec() + TR_ENCODER_HEVC_PAUSE_SEC);
+        fprintf(stderr, "[encoder] HEVC does not start now, using %s\n", tr_encoder_backend_name(enc));
+    }
+    return enc;
 }
 
 int tr_encoder_encode(tr_encoder_t *enc, const tr_frame_t *frame, bool force_idr) {
@@ -220,6 +253,22 @@ bool tr_encoder_supports_hevc(void) {
     return false;
 }
 
+bool tr_encoder_hevc_ready(void) {
+    if (atomic_load(&g_hevc_runtime_disabled) ||
+        monotonic_sec() < atomic_load(&g_hevc_paused_until)) {
+        return false;
+    }
+    size_t count = sizeof(k_backends) / sizeof(k_backends[0]);
+    for (size_t i = 0; i < count; i++) {
+        bool (*ready)(void) = k_backends[i]->hevc_ready ? k_backends[i]->hevc_ready
+                                                        : k_backends[i]->supports_hevc;
+        if (ready && ready()) {
+            return true;
+        }
+    }
+    return false;
+}
+
 void tr_encoder_probe(tr_encoder_probe_t *out) {
     if (!out) {
         return;
@@ -252,6 +301,7 @@ void tr_encoder_probe(tr_encoder_probe_t *out) {
 #ifdef TR_SW_TEST_HOOKS
 void tr_encoder_test_reset_runtime(void) {
     atomic_store(&g_hevc_runtime_disabled, false);
+    atomic_store(&g_hevc_paused_until, 0);
 }
 #endif
 

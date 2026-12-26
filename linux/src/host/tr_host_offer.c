@@ -352,7 +352,7 @@ void tr_host_handle_offer(tr_host_t *host, tailhttp_conn_t *conn, const tailhttp
 
     const char *want_codec = codec_req[0] ? codec_req : (pref_codec[0] ? pref_codec : "H264");
     if ((strcasecmp(want_codec, "H265") == 0 || strcasecmp(want_codec, "HEVC") == 0) &&
-        tr_encoder_supports_hevc()) {
+        tr_encoder_hevc_ready()) {
         tailrtc_set_preferred_codec(s->rtc, "H265");
     } else {
         tailrtc_set_preferred_codec(s->rtc, "H264");

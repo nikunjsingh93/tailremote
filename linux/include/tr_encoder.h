@@ -38,7 +38,8 @@ typedef void (*tr_packet_cb)(const tr_encoded_pkt_t *pkt, void *userdata);
 
 typedef struct tr_encoder tr_encoder_t;
 
-/* Create video encoder (auto-selects NVENC, VA-API, or software H.264 fallback). */
+/* Create video encoder (auto-selects NVENC, VA-API, or software H.264 fallback).
+ * If HEVC cannot start, this may be an H.264 encoder: check tr_encoder_codec(). */
 tr_encoder_t *tr_encoder_create(const tr_encoder_cfg_t *cfg,
                                 tr_packet_cb on_pkt, void *userdata);
 
@@ -56,6 +57,9 @@ tr_codec_t tr_encoder_codec(const tr_encoder_t *enc);
 
 /* Probe whether a hardware HEVC encoder is available on this machine. */
 bool tr_encoder_supports_hevc(void);
+
+/* Whether HEVC can start at this moment. Slower: it opens the encoder. Ask once per new viewer. */
+bool tr_encoder_hevc_ready(void);
 
 typedef struct {
     const char *backend; /* "nvenc", "vaapi", "sw_h264", or "none" */

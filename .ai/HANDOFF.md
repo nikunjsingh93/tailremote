@@ -2,7 +2,7 @@
 
 ## Last updated
 
-- Date: 2026-12-24
+- Date: 2026-12-26
 - Agent: Claude Code
 - Branch: `x11-host` (the fork's default branch)
 
@@ -14,6 +14,8 @@
 
 ## Recently completed
 
+- Hosts whose NVIDIA card is full no longer stay at "connecting": they switch to H.264 (see Video encoder in
+  `PROJECT.md`). No new Android release: nothing changes there
 - Copying text on the host puts it on the viewer's computer: X11, Wayland and Android (2.4.0-3). Pasting the other
   way existed on Linux, and now has a background path on KDE Plasma and works on Android
 - One finger swipes on laptops with a touch screen, for Android hosts. Unit tested, not yet tried on a real one
@@ -26,6 +28,8 @@
 
 ## Files changed most recently
 
+- Encoder choice: `linux/src/encoder/tr_encoder.c`, `tr_encoder_nvenc_probe.c`, `linux/src/host/tr_host_offer.c`,
+  `linux/tests/test_encoder_fallback.c` (new)
 - Clipboard: `linux/src/host/tr_host_clipboard.c`, `linux/src/tr_clipboard_datacontrol.*`,
   `linux/protocols/ext-data-control-v1.xml`, `android/.../Copied.kt` (all new), `Keys.kt`, `web/clipboard-data.js`
 - `startpage/`: all new. `linux/packaging/tailremote-code` and its part in `linux/README.md`
@@ -45,11 +49,11 @@ None. Everything is committed.
 
 ## Verification
 
-Done on 2026-12-24:
+Done on 2026-12-24, the first three again on 2026-12-26:
 
-- `node --test tests/*.test.mjs`: 65 passed, 0 failed
+- `node --test tests/*.test.mjs`: 66 passed, 0 failed
 - `gradle :app:assembleRelease`: built, for arm64-v8a and armeabi-v7a
-- Linux build and `ctest`, with the X11 backend and for KDE Wayland: 17 of 17 passed in both
+- Linux build and `ctest`, with the X11 backend and for KDE Wayland: 19 of 19 passed in both
 - Clipboard end to end on X11, over plain http with Chromium: short and long text, pictures, own pastes, no recent
   click. `test_datacontrol` passed in a virtual KWin session. On Android 13, copying with the phone's own Copy button is
   noticed and reaches the viewer's computer, as does Ctrl+C. Ctrl+V pastes into the phone. Tried with accents and
@@ -64,6 +68,11 @@ Done on 2026-12-24:
 Pasting: Ctrl+C on the page only counts as a copy once the host says that something was copied (in a terminal it stops a
 program). A host that cannot watch its clipboard, such as GNOME on Wayland, never says so: there, pasting later than 0.7 s
 after a copy on that computer brings the viewer's text. Pasting by mouse always uses the computer's own clipboard.
+
+A full NVIDIA card, on 2026-12-26: tried on two laptops where an AI model left under 40 MB free. Both encoded H.264 on the
+Intel chip, and on the X11 one a browser that supports HEVC got a picture. Not tried: the picture from the KDE Wayland
+one, the card filling up during a session, and going back to HEVC. `test_encoder_fallback` covers the last two with
+stand-in encoders.
 
 Not tested: Android 8 to 12 and 14 to 16, the 32-bit build on a device, starting after a real reboot, and
 the "Share the screen again?" notification.

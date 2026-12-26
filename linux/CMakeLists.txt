@@ -441,6 +441,16 @@ if(BUILD_TESTING)
   target_link_libraries(test_encoder_sw PRIVATE dl)
   add_test(NAME test_encoder_sw COMMAND test_encoder_sw)
 
+  add_executable(test_encoder_fallback
+    tests/test_encoder_fallback.c
+    src/encoder/tr_encoder.c
+  )
+  target_include_directories(test_encoder_fallback PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+  target_compile_definitions(test_encoder_fallback PRIVATE
+    _GNU_SOURCE TAILREMOTE_HAS_VAAPI=1 TR_SW_TEST_HOOKS=1)
+  target_compile_options(test_encoder_fallback PRIVATE -Wall -Wextra -Werror)
+  add_test(NAME test_encoder_fallback COMMAND test_encoder_fallback)
+
   add_executable(tailhttp_test_host
     tests/tailhttp_test_host.c
     src/tr_json.c

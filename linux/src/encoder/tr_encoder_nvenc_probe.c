@@ -117,87 +117,96 @@ bool tr_nvenc_codec_guid_supported(const nvenc_libs_t *l, void *nv_enc, const NV
     return false;
 }
 
-bool tr_nvenc_supports_hevc(void) {
-    static pthread_mutex_t probe_lock = PTHREAD_MUTEX_INITIALIZER;
-    static int cached = -1;
+typedef enum {
+    NVENC_PROBE_ABSENT, /* no usable NVIDIA driver on this machine */
+    NVENC_PROBE_BUSY,   /* a card that cannot open an encoder now, usually because its memory is full */
+    NVENC_PROBE_OK,
+} nvenc_probe_t;
 
-    pthread_mutex_lock(&probe_lock);
-    if (cached >= 0) {
-        bool res = (cached == 1);
-        pthread_mutex_unlock(&probe_lock);
-        return res;
-    }
-
-    bool supported = false;
+static nvenc_probe_t probe_codecs(bool *h264, bool *hevc) {
+    *h264 = false;
+    *hevc = false;
     nvenc_libs_t libs;
-    if (tr_nvenc_load_libs(&libs)) {
-        int dev_count = 0;
-        CUdevice dev = 0;
-        CUcontext cu_ctx = NULL;
-        void *nv_enc = NULL;
-
-        if (libs.cuInit(0) == CUDA_SUCCESS &&
-            libs.cuDeviceGetCount(&dev_count) == CUDA_SUCCESS && dev_count > 0 &&
-            libs.cuDeviceGet(&dev, 0) == CUDA_SUCCESS &&
-            libs.cuCtxCreate(&cu_ctx, 0, dev) == CUDA_SUCCESS) {
-            NV_ENC_OPEN_ENCODE_SESSION_EX_PARAMS sess;
-            memset(&sess, 0, sizeof(sess));
-            sess.version    = NV_ENC_OPEN_ENCODE_SESSION_EX_PARAMS_VER;
-            sess.deviceType = NV_ENC_DEVICE_TYPE_CUDA;
-            sess.device     = cu_ctx;
-            sess.apiVersion = NVENCAPI_VERSION;
-
-            if (libs.fn.nvEncOpenEncodeSessionEx(&sess, &nv_enc) == NV_ENC_SUCCESS && nv_enc) {
-                supported = tr_nvenc_codec_guid_supported(&libs, nv_enc, &NV_ENC_CODEC_HEVC_GUID);
-                libs.fn.nvEncDestroyEncoder(nv_enc);
-            }
-            CUcontext popped = NULL;
-            libs.cuCtxPopCurrent(&popped);
-            libs.cuCtxDestroy(cu_ctx);
-        }
-        tr_nvenc_unload_libs(&libs);
+    if (!tr_nvenc_load_libs(&libs)) {
+        return NVENC_PROBE_ABSENT;
     }
 
-    cached = supported ? 1 : 0;
-    pthread_mutex_unlock(&probe_lock);
-    return supported;
+    nvenc_probe_t result = NVENC_PROBE_BUSY;
+    int dev_count = 0;
+    CUdevice dev = 0;
+    CUcontext cu_ctx = NULL;
+    void *nv_enc = NULL;
+
+    if (libs.cuInit(0) == CUDA_SUCCESS &&
+        libs.cuDeviceGetCount(&dev_count) == CUDA_SUCCESS && dev_count > 0 &&
+        libs.cuDeviceGet(&dev, 0) == CUDA_SUCCESS &&
+        libs.cuCtxCreate(&cu_ctx, 0, dev) == CUDA_SUCCESS) {
+        NV_ENC_OPEN_ENCODE_SESSION_EX_PARAMS sess;
+        memset(&sess, 0, sizeof(sess));
+        sess.version    = NV_ENC_OPEN_ENCODE_SESSION_EX_PARAMS_VER;
+        sess.deviceType = NV_ENC_DEVICE_TYPE_CUDA;
+        sess.device     = cu_ctx;
+        sess.apiVersion = NVENCAPI_VERSION;
+
+        if (libs.fn.nvEncOpenEncodeSessionEx(&sess, &nv_enc) == NV_ENC_SUCCESS && nv_enc) {
+            *h264 = tr_nvenc_codec_guid_supported(&libs, nv_enc, &NV_ENC_CODEC_H264_GUID);
+            *hevc = tr_nvenc_codec_guid_supported(&libs, nv_enc, &NV_ENC_CODEC_HEVC_GUID);
+            libs.fn.nvEncDestroyEncoder(nv_enc);
+            result = NVENC_PROBE_OK;
+        }
+        CUcontext popped = NULL;
+        libs.cuCtxPopCurrent(&popped);
+        libs.cuCtxDestroy(cu_ctx);
+    }
+    tr_nvenc_unload_libs(&libs);
+    return result;
+}
+
+#define NVENC_BUSY_RETRY_SEC 30
+
+static pthread_mutex_t g_hevc_lock = PTHREAD_MUTEX_INITIALIZER;
+static int g_hevc_capable = -1; /* -1 = not known yet: the card was full each time we looked */
+static time_t g_hevc_retry_at = 0;
+
+static time_t monotonic_sec(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return ts.tv_sec;
+}
+
+static bool probe_hevc_locked(void) {
+    bool h264 = false, hevc = false;
+    nvenc_probe_t result = probe_codecs(&h264, &hevc);
+    if (result == NVENC_PROBE_BUSY) {
+        g_hevc_retry_at = monotonic_sec() + NVENC_BUSY_RETRY_SEC;
+        return false;
+    }
+    g_hevc_capable = hevc ? 1 : 0;
+    return hevc;
+}
+
+/* What the card can do. Remembered, because looking wakes a sleeping laptop GPU. */
+bool tr_nvenc_supports_hevc(void) {
+    pthread_mutex_lock(&g_hevc_lock);
+    bool res = (g_hevc_capable == 1);
+    if (g_hevc_capable < 0 && monotonic_sec() >= g_hevc_retry_at) {
+        res = probe_hevc_locked();
+    }
+    pthread_mutex_unlock(&g_hevc_lock);
+    return res;
+}
+
+/* What the card can do at this moment: another program may have filled its memory since. */
+bool tr_nvenc_hevc_ready(void) {
+    pthread_mutex_lock(&g_hevc_lock);
+    bool res = g_hevc_capable != 0 && probe_hevc_locked();
+    pthread_mutex_unlock(&g_hevc_lock);
+    return res;
 }
 
 bool tr_nvenc_probe(bool *has_h264, bool *has_hevc) {
-    if (has_h264) *has_h264 = false;
-    if (has_hevc) *has_hevc = false;
-
     bool h264 = false, hevc = false;
-    nvenc_libs_t libs;
-    if (tr_nvenc_load_libs(&libs)) {
-        int dev_count = 0;
-        CUdevice dev = 0;
-        CUcontext cu_ctx = NULL;
-        void *nv_enc = NULL;
-
-        if (libs.cuInit(0) == CUDA_SUCCESS &&
-            libs.cuDeviceGetCount(&dev_count) == CUDA_SUCCESS && dev_count > 0 &&
-            libs.cuDeviceGet(&dev, 0) == CUDA_SUCCESS &&
-            libs.cuCtxCreate(&cu_ctx, 0, dev) == CUDA_SUCCESS) {
-            NV_ENC_OPEN_ENCODE_SESSION_EX_PARAMS sess;
-            memset(&sess, 0, sizeof(sess));
-            sess.version    = NV_ENC_OPEN_ENCODE_SESSION_EX_PARAMS_VER;
-            sess.deviceType = NV_ENC_DEVICE_TYPE_CUDA;
-            sess.device     = cu_ctx;
-            sess.apiVersion = NVENCAPI_VERSION;
-
-            if (libs.fn.nvEncOpenEncodeSessionEx(&sess, &nv_enc) == NV_ENC_SUCCESS && nv_enc) {
-                h264 = tr_nvenc_codec_guid_supported(&libs, nv_enc, &NV_ENC_CODEC_H264_GUID);
-                hevc = tr_nvenc_codec_guid_supported(&libs, nv_enc, &NV_ENC_CODEC_HEVC_GUID);
-                libs.fn.nvEncDestroyEncoder(nv_enc);
-            }
-            CUcontext popped = NULL;
-            libs.cuCtxPopCurrent(&popped);
-            libs.cuCtxDestroy(cu_ctx);
-        }
-        tr_nvenc_unload_libs(&libs);
-    }
-
+    probe_codecs(&h264, &hevc);
     if (has_h264) *has_h264 = h264;
     if (has_hevc) *has_hevc = hevc;
     return h264 || hevc;

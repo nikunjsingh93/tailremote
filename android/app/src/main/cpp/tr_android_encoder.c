@@ -257,6 +257,8 @@ tr_codec_t tr_encoder_codec(const tr_encoder_t *e) { return e ? e->cfg.codec : T
 
 bool tr_encoder_supports_hevc(void) { return tr_android_codec_name(TR_CODEC_HEVC)[0] != '\0'; }
 
+bool tr_encoder_hevc_ready(void) { return tr_encoder_supports_hevc(); }
+
 void tr_encoder_destroy(tr_encoder_t *e) {
     if (!e) return;
     tr_screen_forget_encoder(e);
